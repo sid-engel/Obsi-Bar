@@ -26,7 +26,7 @@ ShellRoot {
         function hideTooltip(owner) {}
         function showTooltip(owner, text) {}
     }
-    TestCase { id: input; name: "SlateInput"; when: false }
+    TestCase { id: input; name: "Obsi-BarInput"; when: false }
     Process { id: edit }
     FloatingWindow {
         id: win

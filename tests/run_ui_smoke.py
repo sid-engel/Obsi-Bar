@@ -11,7 +11,7 @@ import tempfile
 
 repo = Path(__file__).resolve().parents[1]
 omarchy = Path(os.environ.get('OMARCHY_PATH', '/usr/share/omarchy'))
-with tempfile.TemporaryDirectory(prefix='slate-ui-') as tmp:
+with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
     root = Path(tmp)
     shell = root / 'config'
     shell.mkdir()
@@ -66,7 +66,7 @@ else:
                             text=True, timeout=30)
     print(result.stdout)
     if result.returncode or 'TEST_FAIL' in result.stdout or 'TEST_PASS complete' not in result.stdout:
-        raise SystemExit('Slate UI smoke test failed')
+        raise SystemExit('Obsi-Bar UI smoke test failed')
     previous = folder / name(fallback_day)
     expected = original.decode().replace('## Carried Over', ''.join(
         f'- [ ] External update {i}\n' for i in range(25)) + '## Carried Over')

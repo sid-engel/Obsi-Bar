@@ -1,4 +1,4 @@
-# Slate
+# Obsi-Bar
 
 Your Obsidian daily checklist, one click away in Omarchy.
 
@@ -8,7 +8,7 @@ Native Omarchy popup, nested tasks, dimmed completed items, scrollable list, and
 
 ## Development status
 
-Slate is a local prototype with backend tests, manifest validation, and a live QML integration check. The initial running-shell translation error was resolved by restarting Omarchy to load the installed shell code. If the plugin reports `Commons.Translations is not a type` after an Omarchy update, run `omarchy restart shell` to refresh the running host.
+Obsi-Bar is a local prototype with backend tests, manifest validation, and a live QML integration check. The initial running-shell translation error was resolved by restarting Omarchy to load the installed shell code. If the plugin reports `Commons.Translations is not a type` after an Omarchy update, run `omarchy restart shell` to refresh the running host.
 
 ## Requirements
 
