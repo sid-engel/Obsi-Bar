@@ -2,6 +2,8 @@
 
 Your Obsidian daily checklist, one click away in Omarchy.
 
+![Obsi-Bar daily task popup with fictional example tasks](preview.png)
+
 Click the Obsidian icon in your bar to see the Work and Carried Over tasks in your current daily note. Click a task to check or uncheck it directly in the Markdown file.
 
 Native Omarchy popup, nested tasks, dimmed completed items, scrollable list, and an Open daily note button. No AI, network calls, task database, or Obsidian community plugin. Obsidian does not need to be running to update tasks.
