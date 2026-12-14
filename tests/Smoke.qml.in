@@ -62,14 +62,14 @@ ShellRoot {
                 test.step = 13
             } else if (test.step === 13 && !test.widget.note.upcoming && !test.widget.note.historical) {
                 test.step = 1
-            } else if (test.step === 1 && test.widget.loaded) {
+            } else if (test.step === 1 && test.widget.loaded && !test.widget.testBusy) {
                 if (test.widget.note.tasks.length !== 8) { console.error("TEST_FAIL count " + test.widget.note.tasks.length); Qt.quit(); return }
                 console.log("TEST_PASS loaded nested work tasks, excluded Personal")
                 var target = input.findChild(test.widget.testTaskView.itemAtIndex(0), "taskToggle-0")
                 if (!target) { console.error("TEST_FAIL missing mouse target"); Qt.quit(); return }
                 input.mouseClick(target, target.width / 2, target.height / 2)
                 test.step = 2
-            } else if (test.step === 2 && test.widget.note.tasks[0].checked) {
+            } else if (test.step === 2 && test.widget.note.tasks[0].checked && !test.widget.testBusy) {
                 console.log("TEST_PASS checkbox done")
                 if (test.widget.note.tasks[2].checked) { console.error("TEST_FAIL cascading parent"); Qt.quit(); return }
                 var target = input.findChild(test.widget.testTaskView.itemAtIndex(0), "taskToggle-0")

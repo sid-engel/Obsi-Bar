@@ -17,6 +17,7 @@ BarWidget {
     property bool latestNote: false
     property var note: ({tasks: [], exists: false})
     property string errorMessage: ""
+    property bool editingAvailable: true
     property bool loaded: false
     property bool demo: false
     property string configPath: setting("configPath", "")
@@ -24,7 +25,7 @@ BarWidget {
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("tasks.py").toString().replace(/^file:\/\//, ""))
 
     function close() { popupOpen = false }
-    function open() { popupOpen = true; refresh() }
+    function open() { editingAvailable = true; errorMessage = ""; popupOpen = true; refresh() }
     function run(action, task) {
         if (worker.running || demo) return
         var args = ["python3", helper, action]
@@ -36,7 +37,7 @@ BarWidget {
         worker.running = true
     }
     function refresh() { run("list", null) }
-    function toggleTask(task) { errorMessage = ""; run("set", task) }
+    function toggleTask(task) { if (!editingAvailable) return; errorMessage = ""; run("set", task) }
     onConfigPathChanged: { loaded = false; if (popupOpen) refresh() }
 
     Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -51,6 +52,7 @@ BarWidget {
                         root.loaded = true
                     } else {
                         root.errorMessage = result.error || strings.t("failed")
+                        if (result.editingUnavailable) root.editingAvailable = false
                     }
                 } catch (e) { root.errorMessage = strings.t("failed") }
             }
@@ -220,13 +222,13 @@ BarWidget {
                             objectName: "taskToggle-" + taskRow.index
                             anchors.fill: parent
                             hoverEnabled: true
-                            enabled: !worker.running
-                            cursorShape: Qt.PointingHandCursor
+                            enabled: root.editingAvailable && !worker.running
+                            cursorShape: root.editingAvailable ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: root.toggleTask(taskRow.modelData)
                         }
                         Accessible.role: Accessible.CheckBox
                         Accessible.name: taskRow.modelData.text
-                        Accessible.checkable: true
+                        Accessible.checkable: root.editingAvailable
                         Accessible.checked: taskRow.modelData.checked
                         Accessible.onPressAction: root.toggleTask(taskRow.modelData)
                     }

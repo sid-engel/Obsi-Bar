@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Local, dependency-free daily-note reader and conservative checkbox editor."""
+"""Bounded daily-note reader; checkbox edits are delegated to Obsidian."""
 import argparse
 import datetime as dt
-import fcntl
+import base64
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import stat
+import shutil
+import subprocess
+import tempfile
 from urllib.parse import quote
 
 MAX_BYTES = 2 * 1024 * 1024
@@ -117,46 +120,111 @@ def parse(data, sections):
     return rows
 
 
+class EditingUnavailable(ValueError):
+    pass
+
+
+def read_bounded_note(path):
+    """Open once, inspect that descriptor, then read at most MAX_BYTES + 1."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Daily note must be a regular file.")
+        if info.st_size > MAX_BYTES:
+            raise ValueError("Daily note is too large (maximum 2 MiB).")
+        chunks = []
+        remaining = MAX_BYTES + 1
+        while remaining:
+            chunk = os.read(fd, min(remaining, 65536))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        data = b"".join(chunks)
+        if len(data) > MAX_BYTES:
+            raise ValueError("Daily note is too large (maximum 2 MiB).")
+        return data
+    finally:
+        os.close(fd)
+
+
 def read_note(cfg, latest=False, today=None):
     path, day = resolve_note(cfg, latest, today)
-    result = {"date": day.isoformat(), "path": str(path), "exists": path.is_file(),
+    result = {"date": day.isoformat(), "path": str(path), "exists": False,
               "historical": day < (today or dt.date.today()),
               "upcoming": day > (today or dt.date.today()), "tasks": [], "revision": "",
               "uri": "obsidian://open?path=" + quote(str(path), safe="")}
-    if result["exists"]:
-        if path.stat().st_size > MAX_BYTES:
-            raise ValueError("Daily note is too large (maximum 2 MiB).")
-        data = path.read_bytes()
-        result.update(tasks=parse(data, cfg[3]), revision=digest(data))
+    try:
+        data = read_bounded_note(path)
+    except FileNotFoundError:
+        return result
+    result.update(exists=True, tasks=parse(data, cfg[3]), revision=digest(data))
     return result
 
 
-def set_checked(cfg, expected_path, revision, offset, checked, latest=False, today=None):
-    path, _ = resolve_note(cfg, latest, today)
-    if str(path) != expected_path:
-        raise ValueError("The date or note changed. Refresh and try again.")
-    fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK)
+def run_in_obsidian(vault, request):
+    executable = shutil.which("obsidian")
+    if not executable:
+        raise EditingUnavailable("Inline editing requires Obsidian's CLI. Enable it in Settings → General → Advanced, then reopen this popup.")
+    source = Path(__file__).with_name("obsidian-edit.js").read_text()
+    # JSON serialization keeps paths/data out of executable JavaScript syntax.
+    payload = base64.b64encode(json.dumps(request, ensure_ascii=True).encode()).decode("ascii")
+    expression = "(" + source + ")(app,JSON.parse(Buffer.from(" + json.dumps(payload) + ",\"base64\").toString(\"utf8\")))"
+    code = "(async()=>{try{return 'OBSI_BAR_RESULT:'+Buffer.from(JSON.stringify(await " + expression + ")).toString('base64');}catch(e){return 'OBSI_BAR_RESULT:'+Buffer.from(JSON.stringify({ok:false,editingUnavailable:e.editingUnavailable===true,error:String(e.message||e)})).toString('base64');}})()"
+    args = [executable, "vault=" + vault.name, "eval", "code=" + code]
+    # Use a temporary output file so diagnostics cannot grow an unbounded
+    # in-memory buffer. The response itself is bounded before decoding.
+    with tempfile.TemporaryFile() as output:
+        try:
+            completed = subprocess.run(args, cwd=str(vault), stdout=output,
+                                       stderr=output, timeout=10, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise EditingUnavailable("Obsidian CLI is unavailable or timed out. Open Obsidian, enable its CLI, then reopen this popup.") from exc
+        if os.fstat(output.fileno()).st_size > 4 * MAX_BYTES:
+            raise EditingUnavailable("Obsidian CLI returned an oversized response; no direct file edit was attempted.")
+        output.seek(0)
+        text = output.read(4 * MAX_BYTES + 1).decode("utf-8", errors="replace")
+    marker = "OBSI_BAR_RESULT:"
+    match = re.search(re.escape(marker) + r"([A-Za-z0-9+/=]+)", text)
+    if completed.returncode or not match:
+        raise EditingUnavailable("Inline editing requires Obsidian's CLI. Enable it in Settings → General → Advanced, then reopen this popup.")
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
-            raise ValueError("Not a supported daily-note file.")
-        data = os.pread(fd, MAX_BYTES + 1, 0)
-        if digest(data) != revision:
-            raise ValueError("The note changed elsewhere. Refreshed; please click again.")
-        row = next((r for r in parse(data, cfg[3]) if r["offset"] == offset), None)
-        if row is None:
-            raise ValueError("Task no longer matches. Refresh and try again.")
-        current = path.stat(follow_symlinks=False)
-        if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
-            raise ValueError("The note was replaced. Refresh and try again.")
-        if row["checked"] != checked:
-            # A single-byte edit: no rewrite of unrelated text, newlines, or metadata.
-            os.pwrite(fd, b"x" if checked else b" ", offset)
-            os.fsync(fd)
-    finally:
-        os.close(fd)
-    return read_note(cfg, latest, today)
+        result = json.loads(base64.b64decode(match[1], validate=True))
+        if not isinstance(result, dict):
+            raise ValueError("Invalid response object")
+    except (ValueError, TypeError) as exc:
+        raise EditingUnavailable("Obsidian CLI returned an unsupported response; inline editing is disabled.") from exc
+    if not result.get("ok") and result.get("editingUnavailable"):
+        raise EditingUnavailable(result.get("error", "Coordinated editing is unavailable."))
+    if not result.get("ok"):
+        raise ValueError(result.get("error", "Obsidian declined the edit."))
+    try:
+        data = base64.b64decode(result["data"], validate=True)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise EditingUnavailable("Obsidian CLI returned invalid note data.") from exc
+    if len(data) > MAX_BYTES:
+        raise ValueError("Daily note is too large (maximum 2 MiB).")
+    return data
+
+
+def set_checked(cfg, expected_path, revision, offset, checked, latest=False, today=None):
+    note = read_note(cfg, latest, today)
+    if note["path"] != expected_path:
+        raise ValueError("The date or note changed. Refresh and try again.")
+    if not note["exists"] or note["revision"] != revision:
+        raise ValueError("The note changed elsewhere. Refreshed; please click again.")
+    if not isinstance(checked, bool) or not any(row["offset"] == offset for row in note["tasks"]):
+        raise ValueError("Task no longer matches. Refresh and try again.")
+    path = Path(note["path"])
+    data = run_in_obsidian(cfg[0], {
+        "vault": str(cfg[0]), "path": path.relative_to(cfg[0]).as_posix(),
+        "revision": revision, "offset": offset, "checked": checked,
+    })
+    # The live editor may not have flushed to disk yet. Render its confirmed
+    # result immediately rather than displaying an older disk snapshot.
+    note.update(tasks=parse(data, cfg[3]), revision=digest(data))
+    return note
 
 
 def main():
@@ -179,6 +247,8 @@ def main():
         else:
             result = read_note(cfg, args.latest)
         print(json.dumps({"ok": True, **result}))
+    except EditingUnavailable as exc:
+        print(json.dumps({"ok": False, "editingUnavailable": True, "error": str(exc)}))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
 

@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import shlex
 
 repo = Path(__file__).resolve().parents[1]
 omarchy = Path(os.environ.get('OMARCHY_PATH', '/usr/share/omarchy'))
@@ -20,12 +21,12 @@ with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
             (shell / item.name).symlink_to(item)
     plugin = root / 'plugin'
     plugin.mkdir()
-    for name in ('tasks.py', 'manifest.json'):
+    for name in ('tasks.py', 'obsidian-edit.js', 'manifest.json'):
         shutil.copy2(repo / name, plugin / name)
     shutil.copytree(repo / 'i18n', plugin / 'i18n')
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
-        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n', 1)
+        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n', 1)
     # Keep the test popup open if the user clicks elsewhere during the check.
     qml = qml.replace('        open: root.popupOpen', '        triggerMode: \"hover\"\n        open: root.popupOpen')
     (plugin / 'BarWidget.qml').write_text(qml)
@@ -63,9 +64,20 @@ else:
     }.items():
         template = template.replace(token, json.dumps(value))
     (shell / 'shell.qml').write_text(template)
+    # Use only a disposable simulator in UI smoke tests. This does not assert
+    # that a real Obsidian instance has been exercised.
+    binary = root / "bin"
+    binary.mkdir()
+    node = shutil.which("node")
+    if not node:
+        raise SystemExit("Node.js is required for the UI smoke test")
+    cli = binary / "obsidian"
+    cli.write_text("#!/bin/sh\nexec " + shlex.quote(node) + " " + shlex.quote(str(repo / "tests/fake_obsidian.cjs")) + ' "$@"\n')
+    cli.chmod(0o700)
+    environment = dict(os.environ, PATH=str(binary) + os.pathsep + os.environ["PATH"], OBSI_BAR_TEST_VAULT=str(root / "vault"))
     result = subprocess.run(['quickshell', '-n', '-p', str(shell), '--no-color'],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, timeout=30)
+                            text=True, timeout=30, env=environment)
     print(result.stdout)
     if result.returncode or 'TEST_FAIL' in result.stdout or 'TEST_PASS complete' not in result.stdout:
         raise SystemExit('Obsi-Bar UI smoke test failed')

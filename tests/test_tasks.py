@@ -1,5 +1,9 @@
 import datetime as dt
 import json
+import os
+import shutil
+import shlex
+from unittest.mock import patch
 from pathlib import Path
 import sys
 import tempfile
@@ -26,6 +30,20 @@ class TaskTests(unittest.TestCase):
         self.cfg = (self.vault, self.folder, "{month}.{day}.{year} - Daily Notes.md", ["Work", "Carried Over"])
         self.path = self.folder / tasks.filename(self.cfg[2], DAY)
         self.path.write_bytes(SAMPLE)
+        # Exercise the production CLI request and JS callback with a test-only
+        # Obsidian simulator; no production direct-write path exists.
+        binary = self.vault / "bin"
+        binary.mkdir()
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js is required for the Obsidian integration tests")
+        cli = binary / "obsidian"
+        fake = Path(__file__).with_name("fake_obsidian.cjs")
+        cli.write_text("#!/bin/sh\nexec " + shlex.quote(node) + " " + shlex.quote(str(fake)) + ' "$@"\n')
+        cli.chmod(0o700)
+        self.environment = patch.dict(os.environ, {"PATH": str(binary) + os.pathsep + os.environ["PATH"], "OBSI_BAR_TEST_VAULT": str(self.vault)})
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
 
     def read(self, **kwargs):
         return tasks.read_note(self.cfg, today=DAY, **kwargs)
@@ -158,6 +176,87 @@ class TaskTests(unittest.TestCase):
         qml = (Path(__file__).resolve().parents[1] / "BarWidget.qml").read_text()
         self.assertEqual(qml.count("Text {"), qml.count("textFormat: Text.PlainText"))
         self.assertIn('tooltipText: strings.t("tooltip")', qml)
+
+    def test_growth_after_descriptor_stat_is_bounded(self):
+        real_fstat = tasks.os.fstat
+        def grow_after_check(fd):
+            info = real_fstat(fd)
+            self.path.write_bytes(b"a" * (tasks.MAX_BYTES + 100))
+            return info
+        with patch.object(tasks.os, "fstat", side_effect=grow_after_check):
+            with self.assertRaisesRegex(ValueError, "too large"):
+                self.read()
+
+    def test_replacement_before_open_is_checked_on_opened_descriptor(self):
+        real_open = tasks.os.open
+        def replace_before_open(path, flags):
+            self.path.write_bytes(b"a" * (tasks.MAX_BYTES + 1))
+            return real_open(path, flags)
+        with patch.object(tasks.os, "open", side_effect=replace_before_open):
+            with self.assertRaisesRegex(ValueError, "too large"):
+                self.read()
+
+    def test_replacement_after_open_reads_original_descriptor(self):
+        real_open = tasks.os.open
+        def replace_after_open(path, flags):
+            fd = real_open(path, flags)
+            self.path.rename(self.vault / "original.md")
+            self.path.write_bytes(b"a" * (tasks.MAX_BYTES + 1))
+            return fd
+        with patch.object(tasks.os, "open", side_effect=replace_after_open):
+            note = self.read()
+        self.assertEqual(note["revision"], tasks.digest(SAMPLE))
+
+    def test_fifo_rejected_without_blocking(self):
+        self.path.unlink()
+        os.mkfifo(self.path)
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            self.read()
+
+    def test_intervening_edit_at_obsidian_process_callback_is_preserved(self):
+        note = self.read()
+        with patch.dict(os.environ, {"OBSI_BAR_TEST_BEFORE_PROCESS": "\nExternal change\n"}):
+            with self.assertRaisesRegex(ValueError, "changed in Obsidian"):
+                self.edit(note, note["tasks"][0], True)
+        self.assertEqual(self.path.read_bytes(), SAMPLE + b"\nExternal change\n")
+
+    def test_cli_unavailable_never_falls_back_to_file_writes(self):
+        note = self.read()
+        with patch.object(tasks.shutil, "which", return_value=None):
+            with self.assertRaises(tasks.EditingUnavailable):
+                self.edit(note, note["tasks"][0], True)
+        self.assertEqual(self.path.read_bytes(), SAMPLE)
+
+    def test_disabled_cli_is_read_only_even_when_binary_exists(self):
+        from types import SimpleNamespace
+        note = self.read()
+        def disabled(*args, **kwargs):
+            kwargs["stdout"].write(b"Command line interface is not enabled.\n")
+            return SimpleNamespace(returncode=0)
+        with patch.object(tasks.subprocess, "run", side_effect=disabled):
+            with self.assertRaises(tasks.EditingUnavailable):
+                self.edit(note, note["tasks"][0], True)
+        self.assertEqual(self.path.read_bytes(), SAMPLE)
+
+    def test_missing_coordinated_api_marks_editing_unavailable(self):
+        from types import SimpleNamespace
+        import base64
+        note = self.read()
+        def unsupported(*args, **kwargs):
+            response = {"ok": False, "editingUnavailable": True, "error": "Coordinated API unavailable"}
+            kwargs["stdout"].write(b"OBSI_BAR_RESULT:" + base64.b64encode(json.dumps(response).encode()))
+            return SimpleNamespace(returncode=0)
+        with patch.object(tasks.subprocess, "run", side_effect=unsupported):
+            with self.assertRaises(tasks.EditingUnavailable):
+                self.edit(note, note["tasks"][0], True)
+        self.assertEqual(self.path.read_bytes(), SAMPLE)
+
+    def test_no_runtime_direct_file_write_operations(self):
+        import ast
+        tree = ast.parse(Path(tasks.__file__).read_text())
+        forbidden = {"pwrite", "write_bytes", "write_text", "replace", "rename", "truncate", "ftruncate"}
+        calls = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
+        self.assertFalse(calls & forbidden)
 
     def test_large_note_rejected(self):
         self.path.write_bytes(b"a" * (tasks.MAX_BYTES + 1))
