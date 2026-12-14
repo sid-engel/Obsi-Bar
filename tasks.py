@@ -47,11 +47,13 @@ def resolve_note(cfg, latest=False, today=None):
     day = today
     path = folder / filename(pattern, day)
     if latest and not path.is_file():
-        # Explicit fallback, bounded and date-based; never uses modification time.
-        for ago in range(1, 367):
+        # Explicit fallback: newest active daily note, including a prepared
+        # upcoming day. Compare calendar dates, never filenames or mtimes.
+        available = {entry.name for entry in folder.iterdir() if entry.is_file()}
+        for ago in range(-366, 367):
             day = today - dt.timedelta(days=ago)
             path = folder / filename(pattern, day)
-            if path.is_file():
+            if path.name in available:
                 break
         else:
             day, path = today, folder / filename(pattern, today)
@@ -118,7 +120,8 @@ def parse(data, sections):
 def read_note(cfg, latest=False, today=None):
     path, day = resolve_note(cfg, latest, today)
     result = {"date": day.isoformat(), "path": str(path), "exists": path.is_file(),
-              "historical": day != (today or dt.date.today()), "tasks": [], "revision": "",
+              "historical": day < (today or dt.date.today()),
+              "upcoming": day > (today or dt.date.today()), "tasks": [], "revision": "",
               "uri": "obsidian://open?path=" + quote(str(path), safe="")}
     if result["exists"]:
         if path.stat().st_size > MAX_BYTES:

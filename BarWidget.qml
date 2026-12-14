@@ -111,7 +111,7 @@ BarWidget {
                 textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: root.loaded ? (root.note.historical ? strings.t("historical").arg(root.note.date) : root.note.date) : strings.t("loading")
+                text: root.loaded ? ((root.note.historical || root.note.upcoming) ? strings.t("datedNote").arg(root.note.date) : root.note.date) : strings.t("loading")
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
@@ -231,6 +231,7 @@ BarWidget {
                     onClicked: { Quickshell.execDetached(["xdg-open", root.note.uri]); root.close() }
                 }
                 Button {
+                    id: latestButton
                     text: root.latestNote ? strings.t("today") : strings.t("latest")
                     visible: root.latestNote || (root.loaded && !root.note.exists)
                     enabled: !worker.running

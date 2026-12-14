@@ -73,13 +73,11 @@ ShellRoot {
                 test.step = 5
             } else if (test.step === 5 && !test.widget.note.exists) {
                 console.log("TEST_PASS missing today state")
-                test.widget.latestNote = true
-                test.widget.refresh()
+                input.mouseClick(test.widget.testLatestButton, test.widget.testLatestButton.width / 2, test.widget.testLatestButton.height / 2)
                 test.step = 6
-            } else if (test.step === 6 && test.widget.note.historical && test.widget.note.tasks.length === 33) {
-                console.log("TEST_PASS explicit historical fallback")
-                test.widget.latestNote = false
-                test.widget.refresh()
+            } else if (test.step === 6 && (test.widget.note.historical || test.widget.note.upcoming) && test.widget.note.tasks.length === 33) {
+                console.log("TEST_PASS explicit dated fallback")
+                input.mouseClick(test.widget.testLatestButton, test.widget.testLatestButton.width / 2, test.widget.testLatestButton.height / 2)
                 test.step = 7
             } else if (test.step === 7 && !test.widget.note.exists && !test.widget.note.historical) {
                 console.log("TEST_PASS back to today")

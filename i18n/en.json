@@ -8,8 +8,8 @@
   "today": "Back to today",
   "open": "Open daily note",
   "refresh": "Refresh",
-  "historical": "Earlier note · %1",
   "progress": "%1 of %2 done",
   "failed": "Could not read the daily note.",
-  "setup": "Choose your vault in ~/.config/omarchy/obsidian-tasks.json. See the plugin README."
+  "setup": "Choose your vault in ~/.config/omarchy/obsidian-tasks.json. See the plugin README.",
+  "datedNote": "Note for %1"
 }

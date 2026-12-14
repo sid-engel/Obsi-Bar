@@ -43,7 +43,7 @@ See [examples/config.json](examples/config.json). Paths may start with `~`. The 
 
 An optional bar-widget setting `configPath` selects a different configuration file. The default is `~/.config/omarchy/obsidian-tasks.json`.
 
-The plugin reads today's note using the computer's local date. It never creates a note or carries tasks forward. When today's note is missing, Show latest note explicitly opens the most recent matching daily note within the previous year, excluding archive subfolders. That view is labeled with its date; checkbox changes apply to that older note. Back to today restores the default view.
+The plugin reads today's note using the computer's local date. It never creates a note or carries tasks forward. When today's note is missing, Show latest note explicitly opens the newest matching active daily note by calendar date, excluding archive subfolders. It also includes upcoming notes prepared by a weekly automation (within one year before or after today). That view is explicitly labeled with its date; checkbox changes apply to the displayed note. Back to today restores the default view.
 
 ## Behavior and editing safety
 
@@ -66,6 +66,8 @@ omarchy plugin validate .
 omarchy agent look plugin .
 # Opens a temporary test window; requires an active Omarchy desktop and QtTest:
 python3 tests/run_ui_smoke.py
+# Also test a daily note prepared in advance by a weekly automation:
+python3 tests/run_ui_smoke.py --upcoming
 ```
 
 Backend tests use disposable fictional vaults, covering single-byte edits, stale revisions, duplicates, Unicode, CRLF, nesting, excluded sections, missing days, midnight, symlinks, and markup-shaped text. The live UI smoke test uses QtTest mouse events to check and uncheck tasks, then checks external-edit refresh, scrolling, missing-day handling, and explicit historical fallback. It uses a temporary copy with test-only view access and never changes your configured vault.

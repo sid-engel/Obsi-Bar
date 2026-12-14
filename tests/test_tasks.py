@@ -93,6 +93,38 @@ class TaskTests(unittest.TestCase):
         self.assertTrue(note["historical"])
         self.assertEqual(note["path"], str(self.path))
 
+    def test_weekly_prepared_monday_is_available_on_sunday(self):
+        sunday = DAY + dt.timedelta(days=2)
+        monday = sunday + dt.timedelta(days=1)
+        archive = self.folder / "Archived"
+        archive.mkdir()
+        self.path.rename(archive / self.path.name)
+        prepared = self.folder / tasks.filename(self.cfg[2], monday)
+        prepared.write_bytes(SAMPLE)
+        self.assertFalse(tasks.read_note(self.cfg, today=sunday)["exists"])
+        note = tasks.read_note(self.cfg, latest=True, today=sunday)
+        self.assertEqual(note["path"], str(prepared))
+        self.assertTrue(note["upcoming"])
+        self.assertFalse(note["historical"])
+        row = note["tasks"][0]
+        result = tasks.set_checked(self.cfg, note["path"], note["revision"], row["offset"], True, latest=True, today=sunday)
+        self.assertTrue(result["tasks"][0]["checked"])
+        self.assertEqual((archive / self.path.name).read_bytes(), SAMPLE)
+
+    def test_latest_uses_calendar_order_not_filename_or_mtime(self):
+        self.path.unlink()
+        older = self.folder / "12.9.2026 - Daily Notes.md"
+        newer = self.folder / "12.10.2026 - Daily Notes.md"
+        newer.write_bytes(SAMPLE)
+        older.write_bytes(SAMPLE)
+        self.assertEqual(self.read(latest=True)["path"], str(newer))
+
+    def test_latest_with_no_matching_note_stays_missing(self):
+        self.path.unlink()
+        note = self.read(latest=True)
+        self.assertFalse(note["exists"])
+        self.assertEqual(note["date"], DAY.isoformat())
+
     def test_midnight_rejects_old_target(self):
         note = self.read()
         with self.assertRaisesRegex(ValueError, "date or note changed"):

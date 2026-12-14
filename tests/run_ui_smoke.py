@@ -3,6 +3,7 @@
 import datetime as dt
 import json
 import os
+import sys
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,11 +25,12 @@ with tempfile.TemporaryDirectory(prefix='slate-ui-') as tmp:
     shutil.copytree(repo / 'i18n', plugin / 'i18n')
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
-        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n', 1)
+        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n    readonly property alias testLatestButton: latestButton\n', 1)
     (plugin / 'BarWidget.qml').write_text(qml)
     folder = root / 'vault' / 'Daily'
     folder.mkdir(parents=True)
     today = dt.date.today()
+    fallback_day = today + dt.timedelta(days=1 if '--upcoming' in sys.argv else -1)
     def name(day):
         return f'{day.month}.{day.day}.{day.year} - Daily Notes.md'
     note = folder / name(today)
@@ -44,7 +46,7 @@ if sys.argv[1] == 'append':
     additions = ''.join(f'- [ ] External update {i}\\n' for i in range(25))
     p.write_text(p.read_text().replace('## Carried Over', additions + '## Carried Over'))
 else:
-    p.rename(p.with_name(''' + repr(name(today - dt.timedelta(days=1))) + '''))
+    p.rename(p.with_name(''' + repr(name(fallback_day)) + '''))
 ''')
     template = (repo / 'tests/Smoke.qml.in').read_text()
     for token, value in {
@@ -60,7 +62,7 @@ else:
     print(result.stdout)
     if result.returncode or 'TEST_FAIL' in result.stdout or 'TEST_PASS complete' not in result.stdout:
         raise SystemExit('Slate UI smoke test failed')
-    previous = folder / name(today - dt.timedelta(days=1))
+    previous = folder / name(fallback_day)
     expected = original.decode().replace('## Carried Over', ''.join(
         f'- [ ] External update {i}\n' for i in range(25)) + '## Carried Over')
     if previous.read_text() != expected:
