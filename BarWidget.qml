@@ -71,7 +71,8 @@ BarWidget {
         anchors.fill: parent
         bar: root.bar
         text: " "
-        implicitWidth: Style.space(30)
+        fixedWidth: root.vertical ? root.barSize : Style.space(30)
+        fixedHeight: root.vertical ? Style.space(30) : -1
         tooltipText: strings.t("tooltip")
         onPressed: function(mouseButton) {
             if (root.popupOpen) root.close()

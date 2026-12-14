@@ -17,8 +17,44 @@ Obsi-Bar is a local prototype with backend tests, manifest validation, and a liv
 - Omarchy's Quickshell plugin host (developed against 4.6.1).
 - Python 3.10 or newer; standard library only.
 - Obsidian installed for the icon and `obsidian://` links.
+- `xdg-open` from `xdg-utils` for the Open daily note action (normally included with Omarchy).
 
-## Local installation
+## Installation
+
+Install through Omarchy's plugin manager:
+
+```bash
+omarchy plugin add https://github.com/sid-engel/Obsi-Bar --enable
+cp -n ~/.config/omarchy/plugins/sid.obsidian-tasks/examples/config.json ~/.config/omarchy/obsidian-tasks.json
+```
+
+The copy command preserves an existing configuration. Edit `~/.config/omarchy/obsidian-tasks.json` to set your vault path, daily folder, filename pattern, and included headings. Click the Obsidian icon to open your task list.
+
+To update a plugin installed through the plugin manager:
+
+```bash
+omarchy plugin update sid.obsidian-tasks
+```
+
+## Uninstall
+
+Remove the plugin from Omarchy:
+
+```bash
+omarchy plugin remove sid.obsidian-tasks
+```
+
+This removes the plugin and its bar entry. Your Obsidian vault, notes, and saved Obsi-Bar configuration are preserved. Checkbox edits already made in your notes are retained.
+
+Optionally delete the saved configuration if you no longer need it:
+
+```bash
+rm -i ~/.config/omarchy/obsidian-tasks.json
+```
+
+If you configured a custom `configPath`, that file is also preserved; remove it separately only if you want to discard it.
+
+## Local development installation
 
 Keep this repository outside your vault. From the repository root:
 
@@ -26,7 +62,7 @@ Keep this repository outside your vault. From the repository root:
 mkdir -p ~/.config/omarchy/plugins/sid.obsidian-tasks
 cp manifest.json BarWidget.qml tasks.py ~/.config/omarchy/plugins/sid.obsidian-tasks/
 cp -r i18n ~/.config/omarchy/plugins/sid.obsidian-tasks/
-cp examples/config.json ~/.config/omarchy/obsidian-tasks.json
+cp -n examples/config.json ~/.config/omarchy/obsidian-tasks.json
 ```
 
 Edit `~/.config/omarchy/obsidian-tasks.json` to point at your vault, then:
@@ -37,7 +73,7 @@ omarchy bar put sid.obsidian-tasks --section right
 omarchy-shell shell reloadPlugins
 ```
 
-Once published as a Git repository, it can also be installed with `omarchy plugin add <repository-url> --enable`; create the configuration separately. No vault data or machine-specific configuration belongs in this repository.
+Use the plugin-manager installation above for Git-based updates. Local development copies need to be refreshed manually. No vault data or machine-specific configuration belongs in this repository.
 
 ## Configuration
 
@@ -71,6 +107,8 @@ omarchy agent look plugin .
 python3 tests/run_ui_smoke.py
 # Also test a daily note prepared in advance by a weekly automation:
 python3 tests/run_ui_smoke.py --upcoming
+# Check the vertical bar geometry without changing your actual bar:
+python3 tests/run_ui_smoke.py --upcoming --vertical
 ```
 
 Backend tests use disposable fictional vaults, covering single-byte edits, stale revisions, duplicates, Unicode, CRLF, nesting, excluded sections, missing days, midnight, symlinks, and markup-shaped text. The live UI smoke test uses QtTest mouse events to check and uncheck tasks, then checks external-edit refresh, scrolling, missing-day handling, and explicit historical fallback. It uses a temporary copy with test-only view access and never changes your configured vault.

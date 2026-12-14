@@ -56,6 +56,8 @@ else:
     template = (repo / 'tests/Smoke.qml.in').read_text()
     for token, value in {
         '__PLUGIN_URL__': (plugin / 'BarWidget.qml').as_uri(),
+        '__VERTICAL__': '--vertical' in sys.argv,
+        '__POSITION__': 'left' if '--vertical' in sys.argv else 'top',
         '__SETTINGS_PATH__': str(settings),
         '__EDITOR_PATH__': str(editor),
     }.items():

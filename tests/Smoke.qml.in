@@ -12,9 +12,9 @@ ShellRoot {
     QtObject {
         id: fakeBar
         property bool foregroundAnimationEnabled: false
-        property bool vertical: false
+        property bool vertical: __VERTICAL__
         property int barSize: 30
-        property string position: "top"
+        property string position: __POSITION__
         property color barForeground: Commons.Color.popups.text
         property color urgent: Commons.Color.popups.text
         property string fontFamily: Style.font.family
