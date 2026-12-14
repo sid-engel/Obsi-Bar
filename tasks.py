@@ -259,11 +259,11 @@ def run_in_obsidian(vault, request):
 def set_checked(cfg, expected_path, revision, offset, checked, latest=False, today=None):
     note = read_note(cfg, latest, today)
     if note["path"] != expected_path:
-        raise ValueError("The date or note changed. Refresh and try again.")
+        raise ValueError("The date or note changed. Reopen the menu and try again.")
     if not note["exists"] or note["revision"] != revision:
-        raise ValueError("The note changed elsewhere. Refreshed; please click again.")
+        raise ValueError("The note changed elsewhere. Reopen the menu and try again.")
     if not isinstance(checked, bool) or not any(row["offset"] == offset for row in note["tasks"]):
-        raise ValueError("Task no longer matches. Refresh and try again.")
+        raise ValueError("Task no longer matches. Reopen the menu and try again.")
     path = Path(note["path"])
     data = run_in_obsidian(cfg[0], {
         "vault": str(cfg[0]), "path": path.relative_to(cfg[0]).as_posix(),

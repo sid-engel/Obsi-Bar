@@ -26,7 +26,9 @@ with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
     shutil.copytree(repo / 'i18n', plugin / 'i18n')
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
-        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testSaveButton: saveButton\n', 1)
+        '    id: root\n', '    id: root\n    property int testListRuns: 0\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testSaveButton: saveButton\n', 1)
+    qml = qml.replace('    function refresh() { run("list", null) }',
+                      '    function refresh() { testListRuns++; run("list", null) }')
     # Keep the test popup open if the user clicks elsewhere during the check.
     qml = qml.replace('        open: root.popupOpen', '        triggerMode: \"hover\"\n        open: root.popupOpen')
     (plugin / 'BarWidget.qml').write_text(qml)
@@ -51,6 +53,8 @@ if sys.argv[1] == 'activate':
 elif sys.argv[1] == 'append':
     additions = ''.join(f'- [ ] External update {i}\\n' for i in range(25))
     p.write_text(p.read_text().replace('## Carried Over', additions + '## Carried Over'))
+elif sys.argv[1] == 'unrelated':
+    (p.parent / 'unrelated.md').write_text('Unrelated note')
 else:
     p.rename(p.with_name(''' + repr(name(fallback_day)) + '''))
 ''')

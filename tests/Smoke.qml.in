@@ -9,6 +9,10 @@ ShellRoot {
     property var widget
     property int step: 0
     property int ticks: 0
+    property int idleStart: 0
+    property int idleReads: 0
+    property bool idleChecked: false
+    property int readsBeforeToggle: 0
     QtObject {
         id: fakeBar
         property bool foregroundAnimationEnabled: false
@@ -39,7 +43,7 @@ ShellRoot {
         interval: 500; repeat: true; running: true
         onTriggered: {
             test.ticks++
-            if (test.ticks > 35) { console.error("TEST_FAIL timeout"); Qt.quit(); return }
+            if (test.ticks > 60) { console.error("TEST_FAIL timeout"); Qt.quit(); return }
             if (test.step === 0) {
                 var component = Qt.createComponent(__PLUGIN_URL__)
                 if (component.status !== Component.Ready) { console.error("TEST_FAIL " + component.errorString()); Qt.quit(); return }
@@ -58,30 +62,66 @@ ShellRoot {
                 test.step = 12
             } else if (test.step === 12 && !edit.running) {
                 test.widget.latestNote = false
-                test.widget.refresh()
+                test.widget.close()
+                test.widget.open()
                 test.step = 13
             } else if (test.step === 13 && !test.widget.note.upcoming && !test.widget.note.historical) {
+                test.step = 1
+            } else if (test.step === 1 && test.widget.loaded && !test.widget.testBusy && !test.idleChecked) {
+                test.idleStart = test.ticks
+                test.idleReads = test.widget.testListRuns
+                test.step = 101
+            } else if (test.step === 101 && test.ticks - test.idleStart >= 6) {
+                if (test.widget.testListRuns !== test.idleReads) {
+                    console.error("TEST_FAIL list refreshed without a change"); Qt.quit(); return
+                }
+                console.log("TEST_PASS no polling while open")
+                edit.command = ["python3", __EDITOR_PATH__, "unrelated"]
+                edit.running = true
+                test.idleStart = test.ticks
+                test.step = 102
+            } else if (test.step === 102 && test.ticks - test.idleStart >= 3 && !edit.running) {
+                if (test.widget.testListRuns !== test.idleReads) {
+                    console.error("TEST_FAIL unrelated folder change refreshed list"); Qt.quit(); return
+                }
+                console.log("TEST_PASS unrelated folder change ignored")
+                test.idleChecked = true
                 test.step = 1
             } else if (test.step === 1 && test.widget.loaded && !test.widget.testBusy) {
                 if (test.widget.note.tasks.length !== 8) { console.error("TEST_FAIL count " + test.widget.note.tasks.length); Qt.quit(); return }
                 console.log("TEST_PASS loaded nested work tasks, excluded Personal")
                 var target = input.findChild(test.widget.testTaskView.itemAtIndex(0), "taskToggle-0")
                 if (!target) { console.error("TEST_FAIL missing mouse target"); Qt.quit(); return }
+                test.readsBeforeToggle = test.widget.testListRuns
                 input.mouseClick(target, target.width / 2, target.height / 2)
                 test.step = 2
-            } else if (test.step === 2 && test.widget.note.tasks[0].checked && !test.widget.testBusy) {
-                console.log("TEST_PASS checkbox done")
+            } else if (test.step === 2 && test.widget.note.tasks[0].checked && !test.widget.testBusy && test.widget.testListRuns === test.readsBeforeToggle + 1) {
+                console.log("TEST_PASS checkbox done, then read once")
                 if (test.widget.note.tasks[2].checked) { console.error("TEST_FAIL cascading parent"); Qt.quit(); return }
                 var target = input.findChild(test.widget.testTaskView.itemAtIndex(0), "taskToggle-0")
+                test.readsBeforeToggle = test.widget.testListRuns
                 input.mouseClick(target, target.width / 2, target.height / 2)
                 test.step = 3
-            } else if (test.step === 3 && !test.widget.note.tasks[0].checked) {
-                console.log("TEST_PASS checkbox undone; child unchanged")
+            } else if (test.step === 3 && !test.widget.note.tasks[0].checked && !test.widget.testBusy && test.widget.testListRuns === test.readsBeforeToggle + 1) {
+                console.log("TEST_PASS checkbox undone, then read once; child unchanged")
+                test.idleReads = test.widget.testListRuns
+                test.idleStart = test.ticks
                 edit.command = ["python3", __EDITOR_PATH__, "append"]
                 edit.running = true
                 test.step = 4
-            } else if (test.step === 4 && test.widget.note.tasks.length === 33) {
-                console.log("TEST_PASS external edit picked up by polling")
+            } else if (test.step === 4 && test.ticks - test.idleStart >= 3 && !edit.running) {
+                if (test.widget.testListRuns !== test.idleReads || test.widget.note.tasks.length !== 8) {
+                    console.error("TEST_FAIL external edit refreshed open menu"); Qt.quit(); return
+                }
+                console.log("TEST_PASS external edit waits for menu reopen")
+                test.widget.close()
+                test.widget.open()
+                test.step = 42
+            } else if (test.step === 42 && test.widget.note.tasks.length === 33 && !test.widget.testBusy) {
+                if (test.widget.testListRuns !== test.idleReads + 1) {
+                    console.error("TEST_FAIL reopening did not read exactly once"); Qt.quit(); return
+                }
+                console.log("TEST_PASS reopening reads external edit once")
                 test.widget.testTaskView.positionViewAtEnd()
                 if (test.widget.testTaskView.contentY <= 0) { console.error("TEST_FAIL scrolling"); Qt.quit(); return }
                 console.log("TEST_PASS long task list scrolls")
@@ -101,6 +141,10 @@ ShellRoot {
                 console.log("TEST_PASS scroll position survives checkbox edit")
                 edit.command = ["python3", __EDITOR_PATH__, "previous"]
                 edit.running = true
+                test.step = 43
+            } else if (test.step === 43 && !edit.running) {
+                test.widget.close()
+                test.widget.open()
                 test.step = 5
             } else if (test.step === 5 && !test.widget.note.exists) {
                 console.log("TEST_PASS missing today state")
@@ -121,8 +165,12 @@ ShellRoot {
                 test.widget.testSectionsField.text = "Work"
                 input.mouseClick(test.widget.testSaveButton, test.widget.testSaveButton.width / 2, test.widget.testSaveButton.height / 2)
                 test.step = 9
-            } else if (test.step === 9 && !test.widget.setupMode && !test.widget.testBusy && test.widget.loaded) {
-                console.log("TEST_PASS setup form saved and refreshed")
+            } else if (test.step === 9 && !test.widget.popupOpen && !test.widget.testBusy) {
+                console.log("TEST_PASS setup save closes menu without reading")
+                test.widget.open()
+                test.step = 91
+            } else if (test.step === 91 && test.widget.loaded && !test.widget.testBusy) {
+                console.log("TEST_PASS opening after setup reads new configuration")
                 console.log("TEST_PASS complete")
                 Qt.quit()
             }

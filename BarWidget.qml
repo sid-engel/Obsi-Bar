@@ -22,6 +22,7 @@ BarWidget {
     property bool demo: false
     property bool setupMode: false
     property string workerAction: ""
+    property bool readAfterSet: false
     property var setupValues: ({vault: "", dailyFolder: "Notes/Daily Notes", filename: "{month}.{day}.{year} - Daily Notes.md", sections: ["Work", "Carried Over"]})
     onSetupValuesChanged: {
         vaultField.text = setupValues.vault || ""
@@ -38,6 +39,7 @@ BarWidget {
     function execute(action, args) {
         if (worker.running || demo) return
         workerAction = action
+        if (action === "set") readAfterSet = false
         worker.command = ["python3", helper, action].concat(args)
         worker.running = true
     }
@@ -69,7 +71,7 @@ BarWidget {
         taskList.contentY = Math.max(0, Math.min(taskList.restoreY, Math.max(0, taskList.contentHeight - taskList.height)))
         taskList.restoreY = -1
     }
-    onConfigPathChanged: { loaded = false; if (popupOpen) refresh() }
+    onConfigPathChanged: { loaded = false; if (popupOpen) close() }
 
     Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
     Process {
@@ -82,9 +84,10 @@ BarWidget {
                         if (root.workerAction === "settings") {
                             root.setupValues = result
                         } else if (root.workerAction === "configure") {
-                            root.setupMode = false
                             root.loaded = false
+                            root.close()
                         } else {
+                            if (root.workerAction === "set") root.readAfterSet = true
                             if (JSON.stringify(root.note) !== JSON.stringify(result)) {
                                 taskList.restoreY = taskList.contentY
                                 root.note = result
@@ -101,15 +104,11 @@ BarWidget {
         }
         onExited: function(code, status) {
             if (code !== 0) root.errorMessage = strings.t("failed")
-            if (root.workerAction === "configure" && !root.setupMode) Qt.callLater(root.refresh)
+            if (root.workerAction === "set" && root.readAfterSet) {
+                root.readAfterSet = false
+                Qt.callLater(root.refresh)
+            }
         }
-    }
-    // No background polling when closed. Reopening always resolves today's date.
-    Timer {
-        interval: 2000
-        repeat: true
-        running: root.popupOpen && !root.demo
-        onTriggered: root.refresh()
     }
     WidgetButton {
         id: button
@@ -242,7 +241,7 @@ BarWidget {
                     property bool firstInSection: index === 0 || root.note.tasks[index - 1].section !== modelData.section
                     Text {
                         visible: taskRow.firstInSection
-                        height: visible ? implicitHeight + Style.space(10) : 0
+                        topPadding: Style.space(10)
                         textFormat: Text.PlainText
                         text: taskRow.modelData.section
                         color: Commons.Color.popups.text
@@ -323,11 +322,6 @@ BarWidget {
                     visible: root.latestNote || (root.loaded && !root.note.exists)
                     enabled: !worker.running
                     onClicked: { root.latestNote = !root.latestNote; root.errorMessage = ""; root.refresh() }
-                }
-                Button {
-                    text: strings.t("refresh")
-                    enabled: !worker.running
-                    onClicked: { root.errorMessage = ""; root.refresh() }
                 }
             }
             Flickable {
