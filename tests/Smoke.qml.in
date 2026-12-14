@@ -1,0 +1,91 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import QtTest
+import qs.Commons
+import qs.Commons as Commons
+ShellRoot {
+    id: test
+    property var widget
+    property int step: 0
+    property int ticks: 0
+    QtObject {
+        id: fakeBar
+        property bool foregroundAnimationEnabled: false
+        property bool vertical: false
+        property int barSize: 30
+        property string position: "top"
+        property color barForeground: Commons.Color.popups.text
+        property color urgent: Commons.Color.popups.text
+        property string fontFamily: Style.font.family
+        property var activePopout: null
+        function requestPopout(owner) { activePopout = owner }
+        function releasePopout(owner) { activePopout = null }
+        function registerClickTarget(owner) {}
+        function unregisterClickTarget(owner) {}
+        function hideTooltip(owner) {}
+        function showTooltip(owner, text) {}
+    }
+    TestCase { id: input; name: "SlateInput"; when: false }
+    Process { id: edit }
+    FloatingWindow {
+        id: win
+        implicitWidth: 500
+        implicitHeight: 50
+        color: Commons.Color.popups.background
+        Item { id: host; anchors.fill: parent }
+    }
+    Timer {
+        interval: 500; repeat: true; running: true
+        onTriggered: {
+            test.ticks++
+            if (test.ticks > 35) { console.error("TEST_FAIL timeout"); Qt.quit(); return }
+            if (test.step === 0) {
+                var component = Qt.createComponent(__PLUGIN_URL__)
+                if (component.status !== Component.Ready) { console.error("TEST_FAIL " + component.errorString()); Qt.quit(); return }
+                test.widget = component.createObject(host, {bar: fakeBar, configPath: __SETTINGS_PATH__, height: 30})
+                test.widget.open(); test.step = 1
+            } else if (test.step === 1 && test.widget.loaded) {
+                if (test.widget.note.tasks.length !== 8) { console.error("TEST_FAIL count " + test.widget.note.tasks.length); Qt.quit(); return }
+                console.log("TEST_PASS loaded nested work tasks, excluded Personal")
+                var target = input.findChild(test.widget.testTaskView.itemAtIndex(0), "taskToggle-0")
+                if (!target) { console.error("TEST_FAIL missing mouse target"); Qt.quit(); return }
+                input.mouseClick(target, target.width / 2, target.height / 2)
+                test.step = 2
+            } else if (test.step === 2 && test.widget.note.tasks[0].checked) {
+                console.log("TEST_PASS checkbox done")
+                if (test.widget.note.tasks[2].checked) { console.error("TEST_FAIL cascading parent"); Qt.quit(); return }
+                var target = input.findChild(test.widget.testTaskView.itemAtIndex(0), "taskToggle-0")
+                input.mouseClick(target, target.width / 2, target.height / 2)
+                test.step = 3
+            } else if (test.step === 3 && !test.widget.note.tasks[0].checked) {
+                console.log("TEST_PASS checkbox undone; child unchanged")
+                edit.command = ["python3", __EDITOR_PATH__, "append"]
+                edit.running = true
+                test.step = 4
+            } else if (test.step === 4 && test.widget.note.tasks.length === 33) {
+                console.log("TEST_PASS external edit picked up by polling")
+                test.widget.testTaskView.positionViewAtEnd()
+                if (test.widget.testTaskView.contentY <= 0) { console.error("TEST_FAIL scrolling"); Qt.quit(); return }
+                console.log("TEST_PASS long task list scrolls")
+                edit.command = ["python3", __EDITOR_PATH__, "previous"]
+                edit.running = true
+                test.step = 5
+            } else if (test.step === 5 && !test.widget.note.exists) {
+                console.log("TEST_PASS missing today state")
+                test.widget.latestNote = true
+                test.widget.refresh()
+                test.step = 6
+            } else if (test.step === 6 && test.widget.note.historical && test.widget.note.tasks.length === 33) {
+                console.log("TEST_PASS explicit historical fallback")
+                test.widget.latestNote = false
+                test.widget.refresh()
+                test.step = 7
+            } else if (test.step === 7 && !test.widget.note.exists && !test.widget.note.historical) {
+                console.log("TEST_PASS back to today")
+                console.log("TEST_PASS complete")
+                Qt.quit()
+            }
+        }
+    }
+}

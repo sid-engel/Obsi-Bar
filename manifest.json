@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "sid.obsidian-tasks",
+  "name": "Slate",
+  "version": "0.1.0",
+  "author": "Sid Engel",
+  "description": "Check off daily-note work tasks directly from the Omarchy bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Slate",
+    "description": "Today's work checklist from your local Obsidian vault",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

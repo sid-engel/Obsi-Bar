@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Live Omarchy/QtTest check; opens a temporary window and uses fictional notes."""
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+repo = Path(__file__).resolve().parents[1]
+omarchy = Path(os.environ.get('OMARCHY_PATH', '/usr/share/omarchy'))
+with tempfile.TemporaryDirectory(prefix='slate-ui-') as tmp:
+    root = Path(tmp)
+    shell = root / 'config'
+    shell.mkdir()
+    for item in (omarchy / 'shell').iterdir():
+        if item.name != 'shell.qml':
+            (shell / item.name).symlink_to(item)
+    plugin = root / 'plugin'
+    plugin.mkdir()
+    for name in ('tasks.py', 'manifest.json'):
+        shutil.copy2(repo / name, plugin / name)
+    shutil.copytree(repo / 'i18n', plugin / 'i18n')
+    # Expose the view only in this disposable test copy, for QtTest mouse events.
+    qml = (repo / 'BarWidget.qml').read_text().replace(
+        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n', 1)
+    (plugin / 'BarWidget.qml').write_text(qml)
+    folder = root / 'vault' / 'Daily'
+    folder.mkdir(parents=True)
+    today = dt.date.today()
+    def name(day):
+        return f'{day.month}.{day.day}.{day.year} - Daily Notes.md'
+    note = folder / name(today)
+    note.write_text((repo / 'examples/daily-note.md').read_text())
+    original = note.read_bytes()
+    settings = root / 'settings.json'
+    settings.write_text(json.dumps({'vault': str(root / 'vault'), 'dailyFolder': 'Daily'}))
+    editor = root / 'edit.py'
+    editor.write_text('''from pathlib import Path
+import sys
+p = Path(''' + repr(str(note)) + ''')
+if sys.argv[1] == 'append':
+    additions = ''.join(f'- [ ] External update {i}\\n' for i in range(25))
+    p.write_text(p.read_text().replace('## Carried Over', additions + '## Carried Over'))
+else:
+    p.rename(p.with_name(''' + repr(name(today - dt.timedelta(days=1))) + '''))
+''')
+    template = (repo / 'tests/Smoke.qml.in').read_text()
+    for token, value in {
+        '__PLUGIN_URL__': (plugin / 'BarWidget.qml').as_uri(),
+        '__SETTINGS_PATH__': str(settings),
+        '__EDITOR_PATH__': str(editor),
+    }.items():
+        template = template.replace(token, json.dumps(value))
+    (shell / 'shell.qml').write_text(template)
+    result = subprocess.run(['quickshell', '-n', '-p', str(shell), '--no-color'],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, timeout=30)
+    print(result.stdout)
+    if result.returncode or 'TEST_FAIL' in result.stdout or 'TEST_PASS complete' not in result.stdout:
+        raise SystemExit('Slate UI smoke test failed')
+    previous = folder / name(today - dt.timedelta(days=1))
+    expected = original.decode().replace('## Carried Over', ''.join(
+        f'- [ ] External update {i}\n' for i in range(25)) + '## Carried Over')
+    if previous.read_text() != expected:
+        raise SystemExit('Unexpected file changes after UI tests')
+    print('PASS: sample checkbox restored; only the deliberate external edit remains.')
