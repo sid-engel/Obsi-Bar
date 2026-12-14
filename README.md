@@ -2,15 +2,19 @@
 
 Your Obsidian daily checklist, one click away in Omarchy.
 
+[View Obsi-Bar on the Omarchy marketplace](https://plugins.omarchy.org/plugin.html?id=sid.obsidian-tasks).
+
 ![Obsi-Bar daily task popup with fictional example tasks](preview.png)
 
 Click the Obsidian icon in your bar to see the Work and Carried Over tasks in your current daily note. Click a task to check or uncheck it directly in the Markdown file.
 
 Native Omarchy popup, nested tasks, dimmed completed items, scrollable list, and an Open daily note button. No AI, network calls, task database, or Obsidian community plugin. Browsing works without Obsidian running. Checkbox edits require Obsidian’s enabled CLI and are performed through the app’s editor or Vault API; there is no direct-file-write fallback.
 
-## Development status
+## Status
 
-Obsi-Bar is a local prototype with backend tests, manifest validation, and a live QML integration check. The initial running-shell translation error was resolved by restarting Omarchy to load the installed shell code. If the plugin reports `Commons.Translations is not a type` after an Omarchy update, run `omarchy restart shell` to refresh the running host.
+Obsi-Bar is publicly available on the [Omarchy marketplace](https://plugins.omarchy.org/plugin.html?id=sid.obsidian-tasks). Backend tests, manifest validation, a live QML integration check, and real-app Obsidian CLI checks cover the core workflow. Installation requires the vault configuration and CLI setup described below.
+
+If the plugin reports `Commons.Translations is not a type` after an Omarchy update, run `omarchy restart shell` to refresh the running host.
 
 ## Requirements
 
