@@ -68,6 +68,13 @@ ShellRoot {
                 test.widget.testTaskView.positionViewAtEnd()
                 if (test.widget.testTaskView.contentY <= 0) { console.error("TEST_FAIL scrolling"); Qt.quit(); return }
                 console.log("TEST_PASS long task list scrolls")
+                var card = test.widget.testPopup
+                var cap = Math.min(Math.floor(card.screenH / 2), card.availableCardHeight)
+                if (Math.abs(card.height - cap) > 1) {
+                    console.error("TEST_FAIL popup height " + card.height + " expected " + cap)
+                    Qt.quit(); return
+                }
+                console.log("TEST_PASS popup grows to half-screen cap")
                 edit.command = ["python3", __EDITOR_PATH__, "previous"]
                 edit.running = true
                 test.step = 5

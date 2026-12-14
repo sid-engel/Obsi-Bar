@@ -25,7 +25,9 @@ with tempfile.TemporaryDirectory(prefix='slate-ui-') as tmp:
     shutil.copytree(repo / 'i18n', plugin / 'i18n')
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
-        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n    readonly property alias testLatestButton: latestButton\n', 1)
+        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n', 1)
+    # Keep the test popup open if the user clicks elsewhere during the check.
+    qml = qml.replace('        open: root.popupOpen', '        triggerMode: \"hover\"\n        open: root.popupOpen')
     (plugin / 'BarWidget.qml').write_text(qml)
     folder = root / 'vault' / 'Daily'
     folder.mkdir(parents=True)

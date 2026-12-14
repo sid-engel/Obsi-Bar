@@ -93,7 +93,22 @@ BarWidget {
         owner: root
         open: root.popupOpen
         contentWidth: popup.fittedContentWidth(Style.space(440))
-        contentHeight: popup.fittedContentHeight(column.implicitHeight, Style.space(620))
+        // Cap the entire popup, including headings, footer, and padding.
+        readonly property real maximumHeight: Math.min(
+            screenH > 0 ? Math.floor(screenH / 2) : Style.space(540),
+            availableCardHeight > 0 ? availableCardHeight : Style.space(540))
+        readonly property real controlsHeight: {
+            var total = 0
+            var count = 0
+            for (var i = 0; i < column.children.length; i++) {
+                var child = column.children[i]
+                if (!child.visible) continue
+                count++
+                if (child !== taskList) total += child.height
+            }
+            return total + Math.max(0, count - 1) * column.spacing
+        }
+        contentHeight: popup.fittedContentHeight(column.implicitHeight, maximumHeight)
 
         Column {
             id: column
@@ -141,7 +156,7 @@ BarWidget {
                 id: taskList
                 objectName: "taskList"
                 width: parent.width
-                height: Math.min(contentHeight, Style.space(420), Math.max(Style.space(80), popup.availableCardHeight - Style.space(200)))
+                height: Math.min(contentHeight, Math.max(0, popup.maximumHeight - popup.verticalContentInset - popup.controlsHeight))
                 visible: root.note.tasks.length > 0
                 clip: true
                 model: root.note.tasks

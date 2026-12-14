@@ -50,6 +50,7 @@ The plugin reads today's note using the computer's local date. It never creates 
 - Work and Carried Over are the default sections. Personal and other sections are excluded.
 - Children retain their indentation. Clicking a parent does not toggle children.
 - Completed items remain visible so you can uncheck them.
+- The popup grows with its contents up to half the current monitor’s height, including headings and footer. Longer task lists scroll within that limit.
 - Wikilinks display their label, but the original syntax stays untouched in the file.
 - Opening refreshes the list. While open, it refreshes every two seconds, including across midnight. While closed, it runs no polling timer or helper process.
 - Every edit verifies the full-file SHA-256 revision, the task's byte offset, and the current date/path. Stale views fail rather than guessing among repeated task names. The next refresh reloads the list; click again after reviewing it.
