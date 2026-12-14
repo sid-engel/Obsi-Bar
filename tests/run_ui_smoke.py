@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
     shutil.copytree(repo / 'i18n', plugin / 'i18n')
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
-        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n', 1)
+        '    id: root\n', '    id: root\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testSaveButton: saveButton\n', 1)
     # Keep the test popup open if the user clicks elsewhere during the check.
     qml = qml.replace('        open: root.popupOpen', '        triggerMode: \"hover\"\n        open: root.popupOpen')
     (plugin / 'BarWidget.qml').write_text(qml)
@@ -81,9 +81,11 @@ else:
     print(result.stdout)
     if result.returncode or 'TEST_FAIL' in result.stdout or 'TEST_PASS complete' not in result.stdout:
         raise SystemExit('Obsi-Bar UI smoke test failed')
+    if json.loads(settings.read_text())['sections'] != ['Work']:
+        raise SystemExit('Setup form did not save the selected heading')
     previous = folder / name(fallback_day)
-    expected = original.decode().replace('## Carried Over', ''.join(
-        f'- [ ] External update {i}\n' for i in range(25)) + '## Carried Over')
+    expected = original.decode().replace('- [ ] Receive approval', '- [x] Receive approval').replace(
+        '## Carried Over', ''.join(f'- [ ] External update {i}\n' for i in range(25)) + '## Carried Over')
     if previous.read_text() != expected:
         raise SystemExit('Unexpected file changes after UI tests')
     print('PASS: sample checkbox restored; only the deliberate external edit remains.')

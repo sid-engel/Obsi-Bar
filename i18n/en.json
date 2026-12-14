@@ -10,6 +10,14 @@
   "refresh": "Refresh",
   "progress": "%1 of %2 done",
   "failed": "Could not read the daily note.",
-  "setup": "Choose your vault in ~/.config/omarchy/obsidian-tasks.json. See the plugin README.",
+  "settings": "Settings",
+  "vault": "Obsidian vault",
+  "vaultHint": "Full path to your vault",
+  "dailyFolder": "Daily notes folder",
+  "filename": "Daily note filename pattern",
+  "sections": "Task headings",
+  "sectionsHint": "Work, Carried Over",
+  "save": "Save",
+  "cancel": "Cancel",
   "datedNote": "Note for %1"
 }

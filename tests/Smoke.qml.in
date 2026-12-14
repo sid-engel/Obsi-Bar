@@ -92,6 +92,13 @@ ShellRoot {
                     Qt.quit(); return
                 }
                 console.log("TEST_PASS popup grows to half-screen cap")
+                var endTarget = input.findChild(test.widget.testTaskView.itemAtIndex(32), "taskToggle-32")
+                if (!endTarget) { console.error("TEST_FAIL end task not visible"); Qt.quit(); return }
+                input.mouseClick(endTarget, endTarget.width / 2, endTarget.height / 2)
+                test.step = 41
+            } else if (test.step === 41 && test.widget.note.tasks[32].checked && !test.widget.testBusy) {
+                if (test.widget.testTaskView.contentY <= 0) { console.error("TEST_FAIL scroll reset after check"); Qt.quit(); return }
+                console.log("TEST_PASS scroll position survives checkbox edit")
                 edit.command = ["python3", __EDITOR_PATH__, "previous"]
                 edit.running = true
                 test.step = 5
@@ -105,6 +112,17 @@ ShellRoot {
                 test.step = 7
             } else if (test.step === 7 && !test.widget.note.exists && !test.widget.note.historical) {
                 console.log("TEST_PASS back to today")
+                if (Math.abs(test.widget.testSetupButton.x + test.widget.testSetupButton.width - test.widget.testSetupButton.parent.width) > 1) {
+                    console.error("TEST_FAIL settings button is not at the top right"); Qt.quit(); return
+                }
+                input.mouseClick(test.widget.testSetupButton, test.widget.testSetupButton.width / 2, test.widget.testSetupButton.height / 2)
+                test.step = 8
+            } else if (test.step === 8 && test.widget.setupMode && !test.widget.testBusy && test.widget.testSectionsField.text === "Work, Carried Over") {
+                test.widget.testSectionsField.text = "Work"
+                input.mouseClick(test.widget.testSaveButton, test.widget.testSaveButton.width / 2, test.widget.testSaveButton.height / 2)
+                test.step = 9
+            } else if (test.step === 9 && !test.widget.setupMode && !test.widget.testBusy && test.widget.loaded) {
+                console.log("TEST_PASS setup form saved and refreshed")
                 console.log("TEST_PASS complete")
                 Qt.quit()
             }

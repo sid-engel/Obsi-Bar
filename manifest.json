@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "sid.obsidian-tasks",
   "name": "Obsi-Bar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Sid Engel",
   "description": "Check off daily-note work tasks directly from the Omarchy bar.",
   "kinds": [

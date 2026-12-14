@@ -20,24 +20,55 @@ BarWidget {
     property bool editingAvailable: true
     property bool loaded: false
     property bool demo: false
+    property bool setupMode: false
+    property string workerAction: ""
+    property var setupValues: ({vault: "", dailyFolder: "Notes/Daily Notes", filename: "{month}.{day}.{year} - Daily Notes.md", sections: ["Work", "Carried Over"]})
+    onSetupValuesChanged: {
+        vaultField.text = setupValues.vault || ""
+        folderField.text = setupValues.dailyFolder || ""
+        filenameField.text = setupValues.filename || ""
+        sectionsField.text = (setupValues.sections || []).join(", ")
+    }
     property string configPath: setting("configPath", "")
     readonly property int completed: note.tasks.filter(t => t.checked).length
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("tasks.py").toString().replace(/^file:\/\//, ""))
 
-    function close() { popupOpen = false }
+    function close() { popupOpen = false; setupMode = false }
     function open() { editingAvailable = true; errorMessage = ""; popupOpen = true; refresh() }
+    function execute(action, args) {
+        if (worker.running || demo) return
+        workerAction = action
+        worker.command = ["python3", helper, action].concat(args)
+        worker.running = true
+    }
     function run(action, task) {
         if (worker.running || demo) return
-        var args = ["python3", helper, action]
+        var args = []
         if (configPath) args.push("--config", configPath)
         if (latestNote) args.push("--latest")
         if (task) args.push("--path", note.path, "--revision", note.revision,
                             "--offset", String(task.offset), "--checked", String(!task.checked))
-        worker.command = args
-        worker.running = true
+        execute(action, args)
     }
     function refresh() { run("list", null) }
     function toggleTask(task) { if (!editingAvailable) return; errorMessage = ""; run("set", task) }
+    function openSettings() {
+        setupMode = true
+        errorMessage = ""
+        execute("settings", configPath ? ["--config", configPath] : [])
+    }
+    function saveSettings() {
+        errorMessage = ""
+        var args = configPath ? ["--config", configPath] : []
+        args.push("--vault", vaultField.text, "--daily-folder", folderField.text,
+                  "--filename", filenameField.text, "--sections", sectionsField.text)
+        execute("configure", args)
+    }
+    function restoreScroll() {
+        if (taskList.restoreY < 0) return
+        taskList.contentY = Math.max(0, Math.min(taskList.restoreY, Math.max(0, taskList.contentHeight - taskList.height)))
+        taskList.restoreY = -1
+    }
     onConfigPathChanged: { loaded = false; if (popupOpen) refresh() }
 
     Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -48,8 +79,19 @@ BarWidget {
                 try {
                     var result = JSON.parse(text)
                     if (result.ok) {
-                        if (JSON.stringify(root.note) !== JSON.stringify(result)) root.note = result
-                        root.loaded = true
+                        if (root.workerAction === "settings") {
+                            root.setupValues = result
+                        } else if (root.workerAction === "configure") {
+                            root.setupMode = false
+                            root.loaded = false
+                        } else {
+                            if (JSON.stringify(root.note) !== JSON.stringify(result)) {
+                                taskList.restoreY = taskList.contentY
+                                root.note = result
+                                Qt.callLater(root.restoreScroll)
+                            }
+                            root.loaded = true
+                        }
                     } else {
                         root.errorMessage = result.error || strings.t("failed")
                         if (result.editingUnavailable) root.editingAvailable = false
@@ -59,6 +101,7 @@ BarWidget {
         }
         onExited: function(code, status) {
             if (code !== 0) root.errorMessage = strings.t("failed")
+            if (root.workerAction === "configure" && !root.setupMode) Qt.callLater(root.refresh)
         }
     }
     // No background polling when closed. Reopening always resolves today's date.
@@ -107,7 +150,7 @@ BarWidget {
                 var child = column.children[i]
                 if (!child.visible) continue
                 count++
-                if (child !== taskList) total += child.height
+                if (child !== taskList && child !== setupScroll) total += child.height
             }
             return total + Math.max(0, count - 1) * column.spacing
         }
@@ -117,18 +160,40 @@ BarWidget {
             id: column
             width: parent.width
             spacing: Style.space(8)
-            Text {
-                textFormat: Text.PlainText
-                text: strings.t("title")
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.subtitle
-                font.bold: true
+            Item {
+                width: parent.width
+                height: Math.max(titleText.implicitHeight, setupButton.height)
+                Text {
+                    id: titleText
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: strings.t("title")
+                    color: Commons.Color.popups.text
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.subtitle
+                    font.bold: true
+                }
+                PanelActionButton {
+                    id: setupButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconText: "󰒓"
+                    tooltipText: strings.t("settings")
+                    foreground: Commons.Color.popups.text
+                    fontFamily: Style.font.family
+                    fontSize: Style.font.subtitle
+                    size: Style.space(26)
+                    focusable: true
+                    enabled: !worker.running
+                    onClicked: root.openSettings()
+                }
             }
             Text {
                 textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.Wrap
+                visible: !root.setupMode
                 text: root.loaded ? ((root.note.historical || root.note.upcoming) ? strings.t("datedNote").arg(root.note.date) : root.note.date) : strings.t("loading")
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
@@ -139,14 +204,14 @@ BarWidget {
                 visible: root.errorMessage !== ""
                 width: parent.width
                 textFormat: Text.PlainText
-                text: root.errorMessage + (!root.loaded ? "\n" + strings.t("setup") : "")
+                text: root.errorMessage
                 wrapMode: Text.WrapAnywhere
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
             }
             Text {
-                visible: root.loaded && root.note.tasks.length === 0
+                visible: !root.setupMode && root.loaded && root.note.tasks.length === 0
                 width: parent.width
                 textFormat: Text.PlainText
                 text: root.note.exists ? strings.t("empty") : strings.t("missing")
@@ -162,7 +227,8 @@ BarWidget {
                 // Seed a viewport when switching from an empty model, so ListView
                 // can instantiate delegates and measure their content height.
                 height: visible ? Math.min(Math.max(Style.space(80), contentHeight), Math.max(0, popup.maximumHeight - popup.verticalContentInset - popup.controlsHeight)) : 0
-                visible: root.note.tasks.length > 0
+                visible: !root.setupMode && root.note.tasks.length > 0
+                property real restoreY: -1
                 clip: true
                 model: root.note.tasks
                 spacing: Style.space(3)
@@ -235,7 +301,7 @@ BarWidget {
                 }
             }
             Text {
-                visible: root.note.tasks.length > 0
+                visible: !root.setupMode && root.note.tasks.length > 0
                 textFormat: Text.PlainText
                 text: strings.t("progress").arg(Commons.I18n.formatNumber(root.completed)).arg(Commons.I18n.formatNumber(root.note.tasks.length))
                 color: Commons.Color.popups.text
@@ -244,6 +310,7 @@ BarWidget {
                 opacity: 0.7
             }
             Row {
+                visible: !root.setupMode
                 spacing: Style.space(6)
                 Button {
                     text: strings.t("open")
@@ -261,6 +328,35 @@ BarWidget {
                     text: strings.t("refresh")
                     enabled: !worker.running
                     onClicked: { root.errorMessage = ""; root.refresh() }
+                }
+            }
+            Flickable {
+                id: setupScroll
+                visible: root.setupMode
+                width: parent.width
+                height: visible ? Math.min(contentHeight, Math.max(0, popup.maximumHeight - popup.verticalContentInset - popup.controlsHeight)) : 0
+                contentWidth: width
+                contentHeight: setupForm.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Controls.ScrollBar.vertical: Controls.ScrollBar {}
+                Column {
+                    id: setupForm
+                    width: setupScroll.width
+                    spacing: Style.space(6)
+                    Text { textFormat: Text.PlainText; text: strings.t("vault"); color: Commons.Color.popups.text }
+                    Controls.TextField { id: vaultField; width: parent.width; placeholderText: strings.t("vaultHint") }
+                    Text { textFormat: Text.PlainText; text: strings.t("dailyFolder"); color: Commons.Color.popups.text }
+                    Controls.TextField { id: folderField; width: parent.width }
+                    Text { textFormat: Text.PlainText; text: strings.t("filename"); color: Commons.Color.popups.text }
+                    Controls.TextField { id: filenameField; width: parent.width }
+                    Text { textFormat: Text.PlainText; text: strings.t("sections"); color: Commons.Color.popups.text }
+                    Controls.TextField { id: sectionsField; width: parent.width; placeholderText: strings.t("sectionsHint") }
+                    Row {
+                        spacing: Style.space(6)
+                        Button { id: saveButton; text: strings.t("save"); enabled: !worker.running; onClicked: root.saveSettings() }
+                        Button { text: strings.t("cancel"); enabled: !worker.running; onClicked: root.setupMode = false }
+                    }
                 }
             }
         }

@@ -39,6 +39,54 @@ def config(path):
     return vault, folder, pattern, sections
 
 
+def settings(path):
+    defaults = {"vault": "", "dailyFolder": "Notes/Daily Notes",
+                "filename": "{month}.{day}.{year} - Daily Notes.md",
+                "sections": ["Work", "Carried Over"]}
+    location = Path(path).expanduser()
+    if location.exists():
+        saved = json.loads(location.read_text())
+        if not isinstance(saved, dict):
+            raise ValueError("Configuration must be a JSON object.")
+        defaults.update({key: saved[key] for key in defaults if key in saved})
+    return defaults
+
+
+def save_settings(path, vault, folder, pattern, sections):
+    if not vault or not folder or not pattern or not sections:
+        raise ValueError("Fill in every setup field.")
+    if len(vault) > 4096 or len(folder) > 1024 or len(pattern) > 256 or len(sections) > 1024:
+        raise ValueError("A setup field is too long.")
+    names = [part.strip() for part in sections.split(",")]
+    if any(not name or "\n" in name or "\r" in name for name in names):
+        raise ValueError("Enter heading names separated by commas.")
+    location = Path(path).expanduser()
+    existing = {}
+    if location.exists():
+        existing = json.loads(location.read_text())
+        if not isinstance(existing, dict):
+            raise ValueError("Configuration must be a JSON object.")
+    proposed = {**existing, "vault": vault.strip(), "dailyFolder": folder.strip(),
+                "filename": pattern.strip(), "sections": names}
+    # Apply the same checks as normal reads before changing the saved config.
+    with tempfile.TemporaryDirectory() as directory:
+        probe = Path(directory) / "config.json"
+        probe.write_text(json.dumps(proposed))
+        config(probe)
+    location.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".obsidian-tasks-", dir=location.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(proposed, stream, indent=2)
+            stream.write("\n")
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, location)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return proposed
+
+
 def filename(pattern, day):
     return pattern.format(year=day.year, month=day.month, day=day.day,
                           month02=f"{day.month:02}", day02=f"{day.day:02}")
@@ -229,23 +277,34 @@ def set_checked(cfg, expected_path, revision, offset, checked, latest=False, tod
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["list", "set"])
+    parser.add_argument("action", choices=["list", "set", "settings", "configure"])
     parser.add_argument("--config", default=str(Path.home() / ".config/omarchy/obsidian-tasks.json"))
     parser.add_argument("--latest", action="store_true")
     parser.add_argument("--path")
     parser.add_argument("--revision")
     parser.add_argument("--offset", type=int)
     parser.add_argument("--checked", choices=["true", "false"])
+    parser.add_argument("--vault")
+    parser.add_argument("--daily-folder")
+    parser.add_argument("--filename")
+    parser.add_argument("--sections")
     args = parser.parse_args()
     try:
-        cfg = config(args.config)
-        if args.action == "set":
-            if any(v is None for v in (args.path, args.revision, args.offset, args.checked)):
-                raise ValueError("Missing checkbox edit arguments.")
-            result = set_checked(cfg, args.path, args.revision, args.offset,
-                                 args.checked == "true", args.latest)
+        if args.action == "settings":
+            result = settings(args.config)
+        elif args.action == "configure":
+            if any(value is None for value in (args.vault, args.daily_folder, args.filename, args.sections)):
+                raise ValueError("Missing setup fields.")
+            result = save_settings(args.config, args.vault, args.daily_folder, args.filename, args.sections)
         else:
-            result = read_note(cfg, args.latest)
+            cfg = config(args.config)
+            if args.action == "set":
+                if any(v is None for v in (args.path, args.revision, args.offset, args.checked)):
+                    raise ValueError("Missing checkbox edit arguments.")
+                result = set_checked(cfg, args.path, args.revision, args.offset,
+                                     args.checked == "true", args.latest)
+            else:
+                result = read_note(cfg, args.latest)
         print(json.dumps({"ok": True, **result}))
     except EditingUnavailable as exc:
         print(json.dumps({"ok": False, "editingUnavailable": True, "error": str(exc)}))

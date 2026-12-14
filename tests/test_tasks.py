@@ -51,6 +51,29 @@ class TaskTests(unittest.TestCase):
     def edit(self, note, row, checked, **kwargs):
         return tasks.set_checked(self.cfg, note["path"], note["revision"], row["offset"], checked, today=DAY, **kwargs)
 
+    def test_setup_saves_valid_config_and_preserves_other_keys(self):
+        location = self.vault / "settings.json"
+        location.write_text(json.dumps({"extra": "preserved"}))
+        saved = tasks.save_settings(location, str(self.vault), "Daily",
+                                    "{month}.{day}.{year} - Daily Notes.md", "Work, Carried Over")
+        self.assertEqual(saved["sections"], ["Work", "Carried Over"])
+        self.assertEqual(json.loads(location.read_text())["extra"], "preserved")
+        self.assertEqual(tasks.config(location), self.cfg)
+
+    def test_setup_starts_with_defaults_without_config(self):
+        location = self.vault / "new-settings.json"
+        self.assertFalse(location.exists())
+        self.assertEqual(tasks.settings(location)["sections"], ["Work", "Carried Over"])
+        tasks.save_settings(location, str(self.vault), "Daily", "{year}.md", "Work")
+        self.assertEqual(tasks.settings(location)["sections"], ["Work"])
+
+    def test_setup_rejects_invalid_folder_without_changing_config(self):
+        location = self.vault / "settings.json"
+        location.write_text('{"vault":"old"}')
+        with self.assertRaises((ValueError, OSError)):
+            tasks.save_settings(location, str(self.vault), "Missing", "{year}.md", "Work")
+        self.assertEqual(location.read_text(), '{"vault":"old"}')
+
     def test_nested_sections_and_alias(self):
         rows = self.read()["tasks"]
         self.assertEqual([r["depth"] for r in rows], [0, 1, 1, 0])
@@ -255,7 +278,11 @@ class TaskTests(unittest.TestCase):
         import ast
         tree = ast.parse(Path(tasks.__file__).read_text())
         forbidden = {"pwrite", "write_bytes", "write_text", "replace", "rename", "truncate", "ftruncate"}
-        calls = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
+        note_functions = {"read_bounded_note", "read_note", "run_in_obsidian", "set_checked"}
+        calls = {n.func.attr for function in tree.body
+                 if isinstance(function, ast.FunctionDef) and function.name in note_functions
+                 for n in ast.walk(function)
+                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
         self.assertFalse(calls & forbidden)
 
     def test_large_note_rejected(self):

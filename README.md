@@ -8,11 +8,11 @@ Your Obsidian daily checklist, one click away in Omarchy.
 
 Click the Obsidian icon in your bar to see the Work and Carried Over tasks in your current daily note. Click a task to check or uncheck it directly in the Markdown file.
 
-Native Omarchy popup, nested tasks, dimmed completed items, scrollable list, and an Open daily note button. No AI, network calls, task database, or Obsidian community plugin. Browsing works without Obsidian running. Checkbox edits require Obsidian’s enabled CLI and are performed through the app’s editor or Vault API; there is no direct-file-write fallback.
+Native Omarchy popup, nested tasks, dimmed completed items, a scrollable list that keeps its position after checkbox edits, and an Open daily note button. No AI, network calls, task database, or Obsidian community plugin. Browsing works without Obsidian running. Checkbox edits require Obsidian’s enabled CLI and are performed through the app’s editor or Vault API; there is no direct-file-write fallback.
 
 ## Status
 
-Obsi-Bar is publicly available on the [Omarchy marketplace](https://plugins.omarchy.org/plugin.html?id=sid.obsidian-tasks). Backend tests, manifest validation, a live QML integration check, and real-app Obsidian CLI checks cover the core workflow. Installation requires the vault configuration and CLI setup described below.
+Obsi-Bar is publicly available on the [Omarchy marketplace](https://plugins.omarchy.org/plugin.html?id=sid.obsidian-tasks). Backend tests, manifest validation, a live QML integration check, and real-app Obsidian CLI checks cover the core workflow. Installation requires the vault setup and CLI setup described below.
 
 If the plugin reports `Commons.Translations is not a type` after an Omarchy update, run `omarchy restart shell` to refresh the running host.
 
@@ -29,10 +29,9 @@ Install through Omarchy's plugin manager:
 
 ```bash
 omarchy plugin add https://github.com/sid-engel/Obsi-Bar --enable
-cp -n ~/.config/omarchy/plugins/sid.obsidian-tasks/examples/config.json ~/.config/omarchy/obsidian-tasks.json
 ```
 
-The copy command preserves an existing configuration. Edit `~/.config/omarchy/obsidian-tasks.json` to set your vault path, daily folder, filename pattern, and included headings. Click the Obsidian icon to open your task list. Enable the official CLI in Obsidian’s Settings → General → Advanced to check or uncheck tasks. If the CLI is unavailable, a click explains the requirement and disables further checkbox edits until you reopen the popup; browsing and Open daily note remain available.
+Click the Obsidian icon, choose the settings button in the popup's top-right corner, and enter your vault path, daily folder, filename pattern, and task headings. Obsi-Bar validates the choices and saves them to `~/.config/omarchy/obsidian-tasks.json`. Existing configuration remains available in the form and is preserved until you save a valid replacement. Enable the official CLI in Obsidian’s Settings → General → Advanced to check or uncheck tasks. If the CLI is unavailable, a click explains the requirement and disables further checkbox edits until you reopen the popup; browsing and Open daily note remain available.
 
 To update a plugin installed through the plugin manager:
 
@@ -66,10 +65,9 @@ Keep this repository outside your vault. From the repository root:
 mkdir -p ~/.config/omarchy/plugins/sid.obsidian-tasks
 cp manifest.json BarWidget.qml tasks.py obsidian-edit.js ~/.config/omarchy/plugins/sid.obsidian-tasks/
 cp -r i18n ~/.config/omarchy/plugins/sid.obsidian-tasks/
-cp -n examples/config.json ~/.config/omarchy/obsidian-tasks.json
 ```
 
-Edit `~/.config/omarchy/obsidian-tasks.json` to point at your vault, then:
+Use the settings button in the popup to point at your vault, then:
 
 ```bash
 omarchy plugin validate ~/.config/omarchy/plugins/sid.obsidian-tasks
@@ -82,6 +80,8 @@ Use the plugin-manager installation above for Git-based updates. Local developme
 ## Configuration
 
 See [examples/config.json](examples/config.json). Paths may start with `~`. The daily folder must be inside the vault. Filename placeholders are `{year}`, `{month}`, `{day}`, `{month02}`, and `{day02}`. For ISO dates use `{year}-{month02}-{day02}.md`. Section names refer to level-two Markdown headings and match exactly; nested subheadings remain in that section.
+
+Use the settings button to change these values later. Enter task headings separated by commas. The daily folder must already exist; saving settings never creates or changes vault notes.
 
 An optional bar-widget setting `configPath` selects a different configuration file. The default is `~/.config/omarchy/obsidian-tasks.json`.
 
