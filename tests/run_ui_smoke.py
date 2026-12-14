@@ -38,13 +38,16 @@ with tempfile.TemporaryDirectory(prefix='slate-ui-') as tmp:
     note = folder / name(today)
     note.write_text((repo / 'examples/daily-note.md').read_text())
     original = note.read_bytes()
+    note.rename(folder / name(fallback_day))
     settings = root / 'settings.json'
     settings.write_text(json.dumps({'vault': str(root / 'vault'), 'dailyFolder': 'Daily'}))
     editor = root / 'edit.py'
     editor.write_text('''from pathlib import Path
 import sys
 p = Path(''' + repr(str(note)) + ''')
-if sys.argv[1] == 'append':
+if sys.argv[1] == 'activate':
+    p.with_name(''' + repr(name(fallback_day)) + ''').rename(p)
+elif sys.argv[1] == 'append':
     additions = ''.join(f'- [ ] External update {i}\\n' for i in range(25))
     p.write_text(p.read_text().replace('## Carried Over', additions + '## Carried Over'))
 else:

@@ -44,7 +44,24 @@ ShellRoot {
                 var component = Qt.createComponent(__PLUGIN_URL__)
                 if (component.status !== Component.Ready) { console.error("TEST_FAIL " + component.errorString()); Qt.quit(); return }
                 test.widget = component.createObject(host, {bar: fakeBar, configPath: __SETTINGS_PATH__, height: 30})
-                test.widget.open(); test.step = 1
+                test.widget.open(); test.step = 10
+            } else if (test.step === 10 && test.widget.loaded && !test.widget.note.exists) {
+                input.mouseClick(test.widget.testLatestButton, test.widget.testLatestButton.width / 2, test.widget.testLatestButton.height / 2)
+                test.step = 11
+            } else if (test.step === 11 && test.widget.note.tasks.length === 8) {
+                if (test.widget.testTaskView.height < 80 || test.widget.testTaskView.contentHeight <= 0) {
+                    console.error("TEST_FAIL list did not expand from empty model"); Qt.quit(); return
+                }
+                console.log("TEST_PASS missing-first latest note expands and measures tasks")
+                edit.command = ["python3", __EDITOR_PATH__, "activate"]
+                edit.running = true
+                test.step = 12
+            } else if (test.step === 12 && !edit.running) {
+                test.widget.latestNote = false
+                test.widget.refresh()
+                test.step = 13
+            } else if (test.step === 13 && !test.widget.note.upcoming && !test.widget.note.historical) {
+                test.step = 1
             } else if (test.step === 1 && test.widget.loaded) {
                 if (test.widget.note.tasks.length !== 8) { console.error("TEST_FAIL count " + test.widget.note.tasks.length); Qt.quit(); return }
                 console.log("TEST_PASS loaded nested work tasks, excluded Personal")

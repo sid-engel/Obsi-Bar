@@ -156,7 +156,9 @@ BarWidget {
                 id: taskList
                 objectName: "taskList"
                 width: parent.width
-                height: Math.min(contentHeight, Math.max(0, popup.maximumHeight - popup.verticalContentInset - popup.controlsHeight))
+                // Seed a viewport when switching from an empty model, so ListView
+                // can instantiate delegates and measure their content height.
+                height: visible ? Math.min(Math.max(Style.space(80), contentHeight), Math.max(0, popup.maximumHeight - popup.verticalContentInset - popup.controlsHeight)) : 0
                 visible: root.note.tasks.length > 0
                 clip: true
                 model: root.note.tasks
