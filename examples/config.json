@@ -2,5 +2,6 @@
   "vault": "/home/YOUR_USER/Documents/YOUR_VAULT",
   "dailyFolder": "Notes/Daily Notes",
   "filename": "{month}.{day}.{year} - Daily Notes.md",
-  "sections": ["Work", "Carried Over"]
+  "sections": ["Work", "Carried Over"],
+  "personalSections": ["Personal"]
 }

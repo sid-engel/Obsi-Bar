@@ -27,7 +27,7 @@ class TaskTests(unittest.TestCase):
         self.vault = Path(self.tmp.name)
         self.folder = self.vault / "Daily"
         self.folder.mkdir()
-        self.cfg = (self.vault, self.folder, "{month}.{day}.{year} - Daily Notes.md", ["Work", "Carried Over"], False)
+        self.cfg = (self.vault, self.folder, "{month}.{day}.{year} - Daily Notes.md", ["Work", "Carried Over"], False, ["Personal"])
         self.path = self.folder / tasks.filename(self.cfg[2], DAY)
         self.path.write_bytes(SAMPLE)
         # Exercise the production CLI request and JS callback with a test-only
@@ -60,6 +60,7 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(json.loads(location.read_text())["extra"], "preserved")
         self.assertEqual(tasks.config(location), self.cfg)
         self.assertFalse(tasks.settings(location)["hideCompleted"])
+        self.assertEqual(tasks.settings(location)["personalSections"], ["Personal"])
 
     def test_hide_completed_preference_round_trips(self):
         location = self.vault / "settings.json"
@@ -73,6 +74,20 @@ class TaskTests(unittest.TestCase):
         self.assertTrue(any(row["checked"] for row in note["tasks"]))
         tasks.save_settings(*fields, hide_completed=False)
         self.assertFalse(tasks.settings(location)["hideCompleted"])
+
+    def test_custom_personal_headings_round_trip_and_support_edits(self):
+        location = self.vault / "settings.json"
+        fields = (location, str(self.vault), "Daily", self.cfg[2], "Work, Carried Over")
+        tasks.save_settings(*fields, personal_sections="Home, Errands")
+        tasks.save_settings(*fields)
+        self.assertEqual(tasks.settings(location)["personalSections"], ["Home", "Errands"])
+        self.cfg = tasks.config(location)
+        self.path.write_bytes(SAMPLE + b"## Home\n- [ ] Water plants\n## Errands\n- [ ] Buy batteries\n")
+        note = self.read()
+        self.assertEqual(note["personalSections"], ["Home", "Errands"])
+        self.assertEqual([r["section"] for r in note["tasks"]], ["Work"] * 3 + ["Carried Over", "Home", "Errands"])
+        result = self.edit(note, note["tasks"][-1], True)
+        self.assertTrue(result["tasks"][-1]["checked"])
 
     def test_setup_starts_with_defaults_without_config(self):
         location = self.vault / "new-settings.json"

@@ -21,6 +21,8 @@
   "filename": "Daily note filename pattern",
   "sections": "Work tab headings",
   "sectionsHint": "Work, Carried Over",
+  "personalSections": "Personal tab headings",
+  "personalSectionsHint": "Personal",
   "hideCompleted": "Hide completed tasks",
   "save": "Save",
   "cancel": "Cancel",

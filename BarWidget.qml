@@ -27,16 +27,18 @@ BarWidget {
     property string workerAction: ""
     property var readAfterSet: null
     property var staleDiskSnapshot: null
-    property var setupValues: ({vault: "", dailyFolder: "Notes/Daily Notes", filename: "{month}.{day}.{year} - Daily Notes.md", sections: ["Work", "Carried Over"]})
+    property var setupValues: ({vault: "", dailyFolder: "Notes/Daily Notes", filename: "{month}.{day}.{year} - Daily Notes.md", sections: ["Work", "Carried Over"], personalSections: ["Personal"]})
     onSetupValuesChanged: {
         vaultField.text = setupValues.vault || ""
         folderField.text = setupValues.dailyFolder || ""
         filenameField.text = setupValues.filename || ""
         sectionsField.text = (setupValues.sections || []).join(", ")
+        personalSectionsField.text = (setupValues.personalSections || []).join(", ")
         hideCompletedToggle.checked = setupValues.hideCompleted === true
     }
     property string configPath: setting("configPath", "")
-    readonly property var tabTasks: note.tasks.filter(task => (task.section === "Personal") === personalTab)
+    readonly property var personalSections: note.personalSections || ["Personal"]
+    readonly property var tabTasks: note.tasks.filter(task => personalSections.includes(task.section) === personalTab)
     readonly property var visibleTasks: note.hideCompleted ? tabTasks.filter(task => !task.checked) : tabTasks
     readonly property int completed: tabTasks.filter(task => task.checked).length
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("tasks.py").toString().replace(/^file:\/\//, ""))
@@ -92,6 +94,7 @@ BarWidget {
         var args = configPath ? ["--config", configPath] : []
         args.push("--vault", vaultField.text, "--daily-folder", folderField.text,
                   "--filename", filenameField.text, "--sections", sectionsField.text,
+                  "--personal-sections", personalSectionsField.text,
                   "--hide-completed", String(hideCompletedToggle.checked))
         execute("configure", args)
     }
@@ -305,7 +308,8 @@ BarWidget {
                     required property var modelData
                     required property int index
                     width: ListView.view.width
-                    property bool firstInSection: !root.personalTab && (index === 0 || root.visibleTasks[index - 1].section !== modelData.section)
+                    property bool firstInSection: (!root.personalTab || root.personalSections.length > 1) &&
+                        (index === 0 || root.visibleTasks[index - 1]?.section !== modelData.section)
                     Text {
                         visible: taskRow.firstInSection
                         topPadding: Style.space(10)
@@ -413,6 +417,8 @@ BarWidget {
                     Controls.TextField { id: filenameField; width: parent.width }
                     Text { textFormat: Text.PlainText; text: strings.t("sections"); color: Commons.Color.popups.text }
                     Controls.TextField { id: sectionsField; width: parent.width; placeholderText: strings.t("sectionsHint") }
+                    Text { textFormat: Text.PlainText; text: strings.t("personalSections"); color: Commons.Color.popups.text }
+                    Controls.TextField { id: personalSectionsField; width: parent.width; placeholderText: strings.t("personalSectionsHint") }
                     Toggle {
                         id: hideCompletedToggle
                         width: parent.width

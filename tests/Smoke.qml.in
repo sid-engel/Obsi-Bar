@@ -226,6 +226,10 @@ ShellRoot {
                 test.step = 8
             } else if (test.step === 8 && test.widget.setupMode && !test.widget.testBusy && test.widget.testSectionsField.text === "Work, Carried Over") {
                 test.widget.testSectionsField.text = "Work"
+                if (test.widget.testPersonalSectionsField.text !== "Personal") {
+                    console.error("TEST_FAIL Personal should be the default heading"); Qt.quit(); return
+                }
+                test.widget.testPersonalSectionsField.text = "Home, Errands"
                 var toggle = test.widget.testHideCompletedToggle
                 if (toggle.checked) { console.error("TEST_FAIL completion filter should default to off"); Qt.quit(); return }
                 input.mouseClick(toggle, toggle.width / 2, toggle.height / 2)
@@ -246,10 +250,11 @@ ShellRoot {
                 input.mouseClick(test.widget.testPersonalTab, test.widget.testPersonalTab.width / 2, test.widget.testPersonalTab.height / 2)
                 test.step = 93
             } else if (test.step === 93) {
-                if (test.widget.tabTasks.length !== 26 || test.widget.visibleTasks.length !== 25 || test.widget.completed !== 1) {
-                    console.error("TEST_FAIL Personal completion filter or totals"); Qt.quit(); return
+                var headings = test.widget.visibleTasks.map(task => task.section).join(", ")
+                if (test.widget.tabTasks.length !== 3 || headings !== "Home, Errands" || test.widget.completed !== 1) {
+                    console.error("TEST_FAIL Personal heading selection, completion filter, or totals"); Qt.quit(); return
                 }
-                console.log("TEST_PASS saved filter hides completed tasks on both tabs while preserving totals")
+                console.log("TEST_PASS saved Personal headings and completion filter take effect")
                 console.log("TEST_PASS complete")
                 Qt.quit()
             }

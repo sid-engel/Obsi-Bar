@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
     shutil.copytree(repo / 'i18n', plugin / 'i18n')
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
-        '    id: root\n', '    id: root\n    property int testListRuns: 0\n    readonly property alias testPersonalTab: personalTabButton\n    readonly property alias testWorkTab: workTabButton\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testHideCompletedToggle: hideCompletedToggle\n    readonly property alias testSaveButton: saveButton\n', 1)
+        '    id: root\n', '    id: root\n    property int testListRuns: 0\n    readonly property alias testPersonalTab: personalTabButton\n    readonly property alias testWorkTab: workTabButton\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testPersonalSectionsField: personalSectionsField\n    readonly property alias testHideCompletedToggle: hideCompletedToggle\n    readonly property alias testSaveButton: saveButton\n', 1)
     qml = qml.replace('    function refresh(previousSnapshot) { run("list", null, previousSnapshot) }',
                       '    function refresh(previousSnapshot) { testListRuns++; run("list", null, previousSnapshot) }')
     # Keep the test popup open if the user clicks elsewhere during the check.
@@ -39,7 +39,8 @@ with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
     def name(day):
         return f'{day.month}.{day.day}.{day.year} - Daily Notes.md'
     note = folder / name(today)
-    note.write_text((repo / 'examples/daily-note.md').read_text())
+    extra_sections = '## Home\n- [x] Water plants\n- [ ] Clear desk\n## Errands\n- [ ] Buy batteries\n\n'
+    note.write_text((repo / 'examples/daily-note.md').read_text().replace('## Personal', extra_sections + '## Personal'))
     original = note.read_bytes()
     note.rename(folder / name(fallback_day))
     settings = root / 'settings.json'
@@ -96,8 +97,8 @@ else:
     if result.returncode or 'TEST_FAIL' in result.stdout or 'TEST_PASS complete' not in result.stdout:
         raise SystemExit('Obsi-Bar UI smoke test failed')
     saved = json.loads(settings.read_text())
-    if saved['sections'] != ['Work'] or saved['hideCompleted'] is not True:
-        raise SystemExit('Setup form did not save the selected heading and completion filter')
+    if saved['sections'] != ['Work'] or saved['personalSections'] != ['Home', 'Errands'] or saved['hideCompleted'] is not True:
+        raise SystemExit('Setup form did not save the selected headings and completion filter')
     previous = folder / name(fallback_day)
     expected = original.decode().replace('- [ ] Receive approval', '- [x] Receive approval').replace(
         '- [ ] Pick up groceries', '- [x] Pick up groceries').replace(

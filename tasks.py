@@ -34,18 +34,21 @@ def config(path):
     if Path(probe).name != probe or not probe.endswith(".md"):
         raise ValueError("Filename must be a Markdown basename, not a path.")
     sections = obj.get("sections", ["Work", "Carried Over"])
-    if not isinstance(sections, list) or not sections or not all(isinstance(s, str) for s in sections):
-        raise ValueError("sections must be a nonempty list of heading names.")
+    personal_sections = obj.get("personalSections", ["Personal"])
+    for key, names in (("sections", sections), ("personalSections", personal_sections)):
+        if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):
+            raise ValueError(f"{key} must be a nonempty list of heading names.")
     hide_completed = obj.get("hideCompleted", False)
     if not isinstance(hide_completed, bool):
         raise ValueError("hideCompleted must be true or false.")
-    return vault, folder, pattern, sections, hide_completed
+    return vault, folder, pattern, sections, hide_completed, personal_sections
 
 
 def settings(path):
     defaults = {"vault": "", "dailyFolder": "Notes/Daily Notes",
                 "filename": "{month}.{day}.{year} - Daily Notes.md",
-                "sections": ["Work", "Carried Over"], "hideCompleted": False}
+                "sections": ["Work", "Carried Over"], "personalSections": ["Personal"],
+                "hideCompleted": False}
     location = Path(path).expanduser()
     if location.exists():
         saved = json.loads(location.read_text())
@@ -55,14 +58,21 @@ def settings(path):
     return defaults
 
 
-def save_settings(path, vault, folder, pattern, sections, hide_completed=None):
-    if not vault or not folder or not pattern or not sections:
-        raise ValueError("Fill in every setup field.")
-    if len(vault) > 4096 or len(folder) > 1024 or len(pattern) > 256 or len(sections) > 1024:
+def heading_names(value):
+    if len(value) > 1024:
         raise ValueError("A setup field is too long.")
-    names = [part.strip() for part in sections.split(",")]
+    names = [part.strip() for part in value.split(",")]
     if any(not name or "\n" in name or "\r" in name for name in names):
         raise ValueError("Enter heading names separated by commas.")
+    return names
+
+
+def save_settings(path, vault, folder, pattern, sections, hide_completed=None,
+                  personal_sections=None):
+    if not vault or not folder or not pattern or not sections:
+        raise ValueError("Fill in every setup field.")
+    if len(vault) > 4096 or len(folder) > 1024 or len(pattern) > 256:
+        raise ValueError("A setup field is too long.")
     location = Path(path).expanduser()
     existing = {}
     if location.exists():
@@ -70,7 +80,9 @@ def save_settings(path, vault, folder, pattern, sections, hide_completed=None):
         if not isinstance(existing, dict):
             raise ValueError("Configuration must be a JSON object.")
     proposed = {**existing, "vault": vault.strip(), "dailyFolder": folder.strip(),
-                "filename": pattern.strip(), "sections": names}
+                "filename": pattern.strip(), "sections": heading_names(sections)}
+    if personal_sections is not None:
+        proposed["personalSections"] = heading_names(personal_sections)
     if hide_completed is not None:
         proposed["hideCompleted"] = hide_completed
     # Apply the same checks as normal reads before changing the saved config.
@@ -99,7 +111,7 @@ def filename(pattern, day):
 
 def resolve_note(cfg, latest=False, today=None):
     today = today or dt.date.today()
-    vault, folder, pattern, _, _ = cfg
+    _, folder, pattern = cfg[:3]
     day = today
     path = folder / filename(pattern, day)
     if latest and not path.is_file():
@@ -118,8 +130,8 @@ def resolve_note(cfg, latest=False, today=None):
     return path, day
 
 
-def parse(data, sections):
-    sections = set(sections) | {"Personal"}
+def parse(data, sections, personal_sections=("Personal",)):
+    sections = set(sections).union(personal_sections)
     text = data.decode("utf-8")
     rows, stack = [], []
     section = None
@@ -208,13 +220,13 @@ def read_note(cfg, latest=False, today=None):
     result = {"date": day.isoformat(), "path": str(path), "exists": False,
               "historical": day < (today or dt.date.today()),
               "upcoming": day > (today or dt.date.today()), "tasks": [], "revision": "",
-              "hideCompleted": cfg[4],
+              "hideCompleted": cfg[4], "personalSections": cfg[5],
               "uri": "obsidian://open?path=" + quote(str(path), safe="")}
     try:
         data = read_bounded_note(path)
     except FileNotFoundError:
         return result
-    result.update(exists=True, tasks=parse(data, cfg[3]), revision=digest(data))
+    result.update(exists=True, tasks=parse(data, cfg[3], cfg[5]), revision=digest(data))
     return result
 
 
@@ -278,7 +290,7 @@ def set_checked(cfg, expected_path, revision, offset, checked, latest=False, tod
     })
     # The live editor may not have flushed to disk yet. Render its confirmed
     # result immediately rather than displaying an older disk snapshot.
-    note.update(tasks=parse(data, cfg[3]), revision=digest(data))
+    note.update(tasks=parse(data, cfg[3], cfg[5]), revision=digest(data))
     return note
 
 
@@ -295,6 +307,7 @@ def main():
     parser.add_argument("--daily-folder")
     parser.add_argument("--filename")
     parser.add_argument("--sections")
+    parser.add_argument("--personal-sections")
     parser.add_argument("--hide-completed", choices=["true", "false"])
     args = parser.parse_args()
     try:
@@ -305,7 +318,7 @@ def main():
                 raise ValueError("Missing setup fields.")
             hide_completed = None if args.hide_completed is None else args.hide_completed == "true"
             result = save_settings(args.config, args.vault, args.daily_folder, args.filename,
-                                   args.sections, hide_completed)
+                                   args.sections, hide_completed, args.personal_sections)
         else:
             cfg = config(args.config)
             if args.action == "set":
