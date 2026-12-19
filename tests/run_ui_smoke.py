@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
     shutil.copytree(repo / 'i18n', plugin / 'i18n')
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
-        '    id: root\n', '    id: root\n    property int testListRuns: 0\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testSaveButton: saveButton\n', 1)
+        '    id: root\n', '    id: root\n    property int testListRuns: 0\n    readonly property alias testPersonalTab: personalTabButton\n    readonly property alias testWorkTab: workTabButton\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testSaveButton: saveButton\n', 1)
     qml = qml.replace('    function refresh() { run("list", null) }',
                       '    function refresh() { testListRuns++; run("list", null) }')
     # Keep the test popup open if the user clicks elsewhere during the check.
@@ -89,7 +89,8 @@ else:
         raise SystemExit('Setup form did not save the selected heading')
     previous = folder / name(fallback_day)
     expected = original.decode().replace('- [ ] Receive approval', '- [x] Receive approval').replace(
+        '- [ ] Pick up groceries', '- [x] Pick up groceries').replace(
         '## Carried Over', ''.join(f'- [ ] External update {i}\n' for i in range(25)) + '## Carried Over')
     if previous.read_text() != expected:
         raise SystemExit('Unexpected file changes after UI tests')
-    print('PASS: sample checkbox restored; only the deliberate external edit remains.')
+    print('PASS: only the expected checkbox edits and external update remain.')

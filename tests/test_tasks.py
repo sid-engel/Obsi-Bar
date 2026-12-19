@@ -76,10 +76,10 @@ class TaskTests(unittest.TestCase):
 
     def test_nested_sections_and_alias(self):
         rows = self.read()["tasks"]
-        self.assertEqual([r["depth"] for r in rows], [0, 1, 1, 0])
+        self.assertEqual([r["depth"] for r in rows], [0, 1, 1, 0, 0])
         self.assertEqual(rows[0]["text"], "Client installation")
-        self.assertEqual(len(rows), 4)
-        self.assertTrue(rows[-1]["checked"])
+        self.assertEqual([r["section"] for r in rows], ["Work"] * 3 + ["Carried Over", "Personal"])
+        self.assertTrue(rows[3]["checked"])
 
     def test_toggle_changes_exactly_one_byte(self):
         note = self.read()

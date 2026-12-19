@@ -16,4 +16,4 @@ tags: [daily-notes]
     - [ ] Receive approval
 
 ## Personal
-- [ ] This task does not appear in the panel.
+- [ ] Pick up groceries

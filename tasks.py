@@ -114,6 +114,7 @@ def resolve_note(cfg, latest=False, today=None):
 
 
 def parse(data, sections):
+    sections = set(sections) | {"Personal"}
     text = data.decode("utf-8")
     rows, stack = [], []
     section = None

@@ -6,7 +6,7 @@ Your Obsidian daily checklist, one click away in Omarchy.
 
 ![Obsi-Bar daily task popup with fictional example tasks](preview.png)
 
-Click the Obsidian icon in your bar to see the Work and Carried Over tasks in your current daily note. Click a task to check or uncheck it directly in the Markdown file.
+Click the Obsidian icon in your bar to see tasks in your current daily note. The Work tab opens by default and shows Work and Carried Over. The Personal tab shows tasks under `## Personal`. Click a task to check or uncheck it directly in the Markdown file.
 
 Native Omarchy popup, nested tasks, dimmed completed items, a scrollable list that keeps its position after checkbox edits, and an Open daily note button. No AI, network calls, task database, or Obsidian community plugin. Browsing works without Obsidian running. Checkbox edits require Obsidian’s enabled CLI and are performed through the app’s editor or Vault API; there is no direct-file-write fallback.
 
@@ -81,7 +81,7 @@ Use the plugin-manager installation above for Git-based updates. Local developme
 
 See [examples/config.json](examples/config.json). Paths may start with `~`. The daily folder must be inside the vault. Filename placeholders are `{year}`, `{month}`, `{day}`, `{month02}`, and `{day02}`. For ISO dates use `{year}-{month02}-{day02}.md`. Section names refer to level-two Markdown headings and match exactly; nested subheadings remain in that section.
 
-Use the settings button to change these values later. Enter task headings separated by commas. The daily folder must already exist; saving settings never creates or changes vault notes.
+Use the settings button to change these values later. Enter Work tab headings separated by commas. The Personal tab always uses the `Personal` heading. The daily folder must already exist; saving settings never creates or changes vault notes.
 
 An optional bar-widget setting `configPath` selects a different configuration file. The default is `~/.config/omarchy/obsidian-tasks.json`.
 
@@ -89,7 +89,7 @@ The plugin reads today's note using the computer's local date. It never creates 
 
 ## Behavior and editing safety
 
-- Work and Carried Over are the default sections. Personal and other sections are excluded.
+- Each tab shows its own completion count. Work uses your configured headings and Personal uses `## Personal`.
 - Children retain their indentation. Clicking a parent does not toggle children.
 - Completed items remain visible so you can uncheck them.
 - The popup grows with its contents up to half the current monitor’s height, including headings and footer. Longer task lists scroll within that limit.

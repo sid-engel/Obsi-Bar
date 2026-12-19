@@ -15,6 +15,7 @@ BarWidget {
     property bool popupOpen: false
     readonly property bool opened: popupOpen
     property bool latestNote: false
+    property bool personalTab: false
     property var note: ({tasks: [], exists: false})
     property string errorMessage: ""
     property bool editingAvailable: true
@@ -31,11 +32,22 @@ BarWidget {
         sectionsField.text = (setupValues.sections || []).join(", ")
     }
     property string configPath: setting("configPath", "")
-    readonly property int completed: note.tasks.filter(t => t.checked).length
+    readonly property var visibleTasks: note.tasks.filter(task => (task.section === "Personal") === personalTab)
+    readonly property int completed: visibleTasks.filter(task => task.checked).length
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("tasks.py").toString().replace(/^file:\/\//, ""))
 
     function close() { popupOpen = false; setupMode = false }
-    function open() { editingAvailable = true; errorMessage = ""; popupOpen = true; refresh() }
+    function open() {
+        editingAvailable = true
+        errorMessage = ""
+        personalTab = false
+        popupOpen = true
+        refresh()
+    }
+    onPersonalTabChanged: {
+        taskList.restoreY = -1
+        Qt.callLater(() => taskList.positionViewAtBeginning())
+    }
     function execute(action, args) {
         if (worker.running || demo) return
         workerAction = action
@@ -209,11 +221,34 @@ BarWidget {
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
             }
+            Row {
+                visible: !root.setupMode && root.loaded && root.note.exists
+                spacing: Style.space(6)
+                Button {
+                    id: workTabButton
+                    text: strings.t("workTab")
+                    selected: !root.personalTab
+                    focusable: true
+                    Accessible.role: Accessible.PageTab
+                    Accessible.selected: selected
+                    onClicked: root.personalTab = false
+                }
+                Button {
+                    id: personalTabButton
+                    text: strings.t("personalTab")
+                    selected: root.personalTab
+                    focusable: true
+                    Accessible.role: Accessible.PageTab
+                    Accessible.selected: selected
+                    onClicked: root.personalTab = true
+                }
+            }
             Text {
-                visible: !root.setupMode && root.loaded && root.note.tasks.length === 0
+                visible: !root.setupMode && root.loaded && root.visibleTasks.length === 0
                 width: parent.width
                 textFormat: Text.PlainText
-                text: root.note.exists ? strings.t("empty") : strings.t("missing")
+                text: !root.note.exists ? strings.t("missing") :
+                      root.personalTab ? strings.t("emptyPersonal") : strings.t("empty")
                 wrapMode: Text.Wrap
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
@@ -226,10 +261,10 @@ BarWidget {
                 // Seed a viewport when switching from an empty model, so ListView
                 // can instantiate delegates and measure their content height.
                 height: visible ? Math.min(Math.max(Style.space(80), contentHeight), Math.max(0, popup.maximumHeight - popup.verticalContentInset - popup.controlsHeight)) : 0
-                visible: !root.setupMode && root.note.tasks.length > 0
+                visible: !root.setupMode && root.visibleTasks.length > 0
                 property real restoreY: -1
                 clip: true
-                model: root.note.tasks
+                model: root.visibleTasks
                 spacing: Style.space(3)
                 boundsBehavior: Flickable.StopAtBounds
                 Controls.ScrollBar.vertical: Controls.ScrollBar {}
@@ -238,7 +273,7 @@ BarWidget {
                     required property var modelData
                     required property int index
                     width: ListView.view.width
-                    property bool firstInSection: index === 0 || root.note.tasks[index - 1].section !== modelData.section
+                    property bool firstInSection: !root.personalTab && (index === 0 || root.visibleTasks[index - 1].section !== modelData.section)
                     Text {
                         visible: taskRow.firstInSection
                         topPadding: Style.space(10)
@@ -300,9 +335,9 @@ BarWidget {
                 }
             }
             Text {
-                visible: !root.setupMode && root.note.tasks.length > 0
+                visible: !root.setupMode && root.visibleTasks.length > 0
                 textFormat: Text.PlainText
-                text: strings.t("progress").arg(Commons.I18n.formatNumber(root.completed)).arg(Commons.I18n.formatNumber(root.note.tasks.length))
+                text: strings.t("progress").arg(Commons.I18n.formatNumber(root.completed)).arg(Commons.I18n.formatNumber(root.visibleTasks.length))
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
