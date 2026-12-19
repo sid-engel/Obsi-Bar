@@ -25,7 +25,8 @@ BarWidget {
     property bool demo: false
     property bool setupMode: false
     property string workerAction: ""
-    property bool readAfterSet: false
+    property var readAfterSet: null
+    property var staleDiskSnapshot: null
     property var setupValues: ({vault: "", dailyFolder: "Notes/Daily Notes", filename: "{month}.{day}.{year} - Daily Notes.md", sections: ["Work", "Carried Over"]})
     onSetupValuesChanged: {
         vaultField.text = setupValues.vault || ""
@@ -63,12 +64,13 @@ BarWidget {
     function execute(action, args) {
         if (worker.running || demo) return
         workerAction = action
-        if (action === "set") readAfterSet = false
+        if (action === "set") readAfterSet = null
         worker.command = ["python3", helper, action].concat(args)
         worker.running = true
     }
-    function run(action, task) {
+    function run(action, task, previousSnapshot) {
         if (worker.running || demo) return
+        if (action === "list") staleDiskSnapshot = previousSnapshot || null
         var args = []
         if (configPath) args.push("--config", configPath)
         if (latestNote) args.push("--latest")
@@ -76,7 +78,7 @@ BarWidget {
                             "--offset", String(task.offset), "--checked", String(!task.checked))
         execute(action, args)
     }
-    function refresh() { run("list", null) }
+    function refresh(previousSnapshot) { run("list", null, previousSnapshot) }
     function toggleTask(task) { if (!editingAvailable) return; errorMessage = ""; run("set", task) }
     function openSettings() {
         setupMode = true
@@ -115,7 +117,14 @@ BarWidget {
                             root.loaded = false
                             root.close()
                         } else {
-                            if (root.workerAction === "set") root.readAfterSet = true
+                            if (root.workerAction === "set") {
+                                root.readAfterSet = {path: root.note.path, revision: root.note.revision}
+                            } else if (root.staleDiskSnapshot &&
+                                       root.staleDiskSnapshot.path === result.path &&
+                                       root.staleDiskSnapshot.revision === result.revision) {
+                                // The editor confirmed the edit, but autosave has not reached disk.
+                                return
+                            }
                             if (JSON.stringify(root.note) !== JSON.stringify(result)) {
                                 if (taskList.restoreOffset < 0) taskList.restoreOffset = root.scrollOffset()
                                 root.note = result
@@ -133,8 +142,9 @@ BarWidget {
         onExited: function(code, status) {
             if (code !== 0) root.errorMessage = strings.t("failed")
             if (root.workerAction === "set" && root.readAfterSet) {
-                root.readAfterSet = false
-                Qt.callLater(root.refresh)
+                const previousSnapshot = root.readAfterSet
+                root.readAfterSet = null
+                Qt.callLater(() => root.refresh(previousSnapshot))
             }
         }
     }

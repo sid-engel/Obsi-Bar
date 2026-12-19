@@ -27,8 +27,8 @@ with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
         '    id: root\n', '    id: root\n    property int testListRuns: 0\n    readonly property alias testPersonalTab: personalTabButton\n    readonly property alias testWorkTab: workTabButton\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testSaveButton: saveButton\n', 1)
-    qml = qml.replace('    function refresh() { run("list", null) }',
-                      '    function refresh() { testListRuns++; run("list", null) }')
+    qml = qml.replace('    function refresh(previousSnapshot) { run("list", null, previousSnapshot) }',
+                      '    function refresh(previousSnapshot) { testListRuns++; run("list", null, previousSnapshot) }')
     # Keep the test popup open if the user clicks elsewhere during the check.
     qml = qml.replace('        open: root.popupOpen', '        triggerMode: \"hover\"\n        open: root.popupOpen')
     (plugin / 'BarWidget.qml').write_text(qml)
@@ -54,6 +54,15 @@ elif sys.argv[1] == 'append':
     additions = ''.join(f'- [ ] External update {i}\\n' for i in range(25))
     personal = ''.join(f'- [ ] Personal update {i}\\n' for i in range(25))
     p.write_text(p.read_text().replace('## Carried Over', additions + '## Carried Over') + personal)
+elif sys.argv[1] == 'begin-editor-test':
+    (p.parent.parent / '.pending-editor').touch()
+elif sys.argv[1] == 'flush-editor':
+    pending = p.parent.parent / '.pending-editor'
+    previous = p.read_text()
+    updated = pending.read_text()
+    assert '- [ ] [[Example Client]]' in previous and '- [x] [[Example Client]]' in updated
+    p.write_text(updated)
+    pending.unlink()
 elif sys.argv[1] == 'unrelated':
     (p.parent / 'unrelated.md').write_text('Unrelated note')
 else:

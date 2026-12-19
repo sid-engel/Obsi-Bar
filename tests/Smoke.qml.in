@@ -110,8 +110,10 @@ ShellRoot {
                 }
                 console.log("TEST_PASS Personal tab filters tasks and edits the checkbox with one refresh")
                 input.mouseClick(test.widget.testWorkTab, test.widget.testWorkTab.width / 2, test.widget.testWorkTab.height / 2)
+                edit.command = ["python3", __EDITOR_PATH__, "begin-editor-test"]
+                edit.running = true
                 test.step = 105
-            } else if (test.step === 105) {
+            } else if (test.step === 105 && !edit.running) {
                 if (test.widget.personalTab || test.widget.visibleTasks.length !== 8 || test.widget.completed !== 3) {
                     console.error("TEST_FAIL work tab filtering or progress"); Qt.quit(); return
                 }
@@ -120,9 +122,16 @@ ShellRoot {
                 test.readsBeforeToggle = test.widget.testListRuns
                 input.mouseClick(target, target.width / 2, target.height / 2)
                 test.step = 2
-            } else if (test.step === 2 && test.widget.visibleTasks[0].checked && !test.widget.testBusy && test.widget.testListRuns === test.readsBeforeToggle + 1) {
-                console.log("TEST_PASS checkbox done, then read once")
+            } else if (test.step === 2 && !test.widget.testBusy && test.widget.testListRuns === test.readsBeforeToggle + 1) {
+                if (!test.widget.visibleTasks[0].checked) {
+                    console.error("TEST_FAIL stale disk read replaced the confirmed editor checkbox"); Qt.quit(); return
+                }
                 if (test.widget.visibleTasks[2].checked) { console.error("TEST_FAIL cascading parent"); Qt.quit(); return }
+                console.log("TEST_PASS confirmed editor checkbox survives stale disk read")
+                edit.command = ["python3", __EDITOR_PATH__, "flush-editor"]
+                edit.running = true
+                test.step = 21
+            } else if (test.step === 21 && !edit.running) {
                 var target = input.findChild(test.widget.testTaskView.itemAtIndex(0), "taskToggle-0")
                 test.readsBeforeToggle = test.widget.testListRuns
                 input.mouseClick(target, target.width / 2, target.height / 2)

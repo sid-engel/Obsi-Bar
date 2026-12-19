@@ -6,11 +6,28 @@ const vault = process.env.OBSI_BAR_TEST_VAULT;
 if (!vault || !fs.realpathSync(vault).startsWith(fs.realpathSync(require('node:os').tmpdir()) + '/')) {
     throw new Error('Fake Obsidian is restricted to a disposable test vault.');
 }
+const pendingEditor = path.join(vault, '.pending-editor');
+let openedFile;
 const app = {
-    workspace: { getLeavesOfType: () => [] },
+    workspace: {
+        getLeavesOfType: () => {
+            if (!fs.existsSync(pendingEditor) || !openedFile) return [];
+            const current = fs.readFileSync(path.join(vault, openedFile.path), 'utf8');
+            return [{ view: {
+                file: openedFile,
+                editor: {
+                    getValue: () => current,
+                    offsetToPos: offset => offset,
+                    transaction: ({ changes: [{ from, to, text }] }) => {
+                        fs.writeFileSync(pendingEditor, current.slice(0, from) + text + current.slice(to));
+                    }
+                }
+            } }];
+        }
+    },
     vault: {
         adapter: { getBasePath: () => vault },
-        getAbstractFileByPath: p => ({ path: p, extension: path.extname(p).slice(1) }),
+        getAbstractFileByPath: p => (openedFile = { path: p, extension: path.extname(p).slice(1) }),
         process: async (file, transform) => {
             const target = path.resolve(vault, file.path);
             if (!target.startsWith(fs.realpathSync(vault) + '/')) throw new Error('Outside fixture');
