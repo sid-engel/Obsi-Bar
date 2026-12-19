@@ -13,6 +13,8 @@ ShellRoot {
     property int idleReads: 0
     property bool idleChecked: false
     property int readsBeforeToggle: 0
+    property real workOffset: 0
+    property real personalOffset: 0
     QtObject {
         id: fakeBar
         property bool foregroundAnimationEnabled: false
@@ -155,6 +157,35 @@ ShellRoot {
                     Qt.quit(); return
                 }
                 console.log("TEST_PASS popup grows to half-screen cap")
+                test.workOffset = test.widget.scrollOffset()
+                test.idleReads = test.widget.testListRuns
+                input.mouseClick(test.widget.testPersonalTab, test.widget.testPersonalTab.width / 2, test.widget.testPersonalTab.height / 2)
+                test.step = 44
+            } else if (test.step === 44) {
+                if (!test.widget.personalTab || test.widget.visibleTasks.length !== 26 || test.widget.scrollOffset() > 1) {
+                    console.error("TEST_FAIL Personal did not start at the top"); Qt.quit(); return
+                }
+                test.widget.testTaskView.positionViewAtEnd()
+                test.personalOffset = test.widget.scrollOffset()
+                if (test.personalOffset <= 0) {
+                    console.error("TEST_FAIL Personal list did not scroll"); Qt.quit(); return
+                }
+                input.mouseClick(test.widget.testWorkTab, test.widget.testWorkTab.width / 2, test.widget.testWorkTab.height / 2)
+                test.step = 45
+            } else if (test.step === 45) {
+                if (test.widget.personalTab || Math.abs(test.widget.scrollOffset() - test.workOffset) > 1) {
+                    console.error("TEST_FAIL Work scroll position was lost"); Qt.quit(); return
+                }
+                input.mouseClick(test.widget.testPersonalTab, test.widget.testPersonalTab.width / 2, test.widget.testPersonalTab.height / 2)
+                test.step = 46
+            } else if (test.step === 46) {
+                if (!test.widget.personalTab || Math.abs(test.widget.scrollOffset() - test.personalOffset) > 1 || test.widget.testListRuns !== test.idleReads) {
+                    console.error("TEST_FAIL Personal scroll position was lost or switching caused a read"); Qt.quit(); return
+                }
+                console.log("TEST_PASS each tab keeps its scroll position without rereading the note")
+                input.mouseClick(test.widget.testWorkTab, test.widget.testWorkTab.width / 2, test.widget.testWorkTab.height / 2)
+                test.step = 47
+            } else if (test.step === 47) {
                 var endTarget = input.findChild(test.widget.testTaskView.itemAtIndex(32), "taskToggle-32")
                 if (!endTarget) { console.error("TEST_FAIL end task not visible"); Qt.quit(); return }
                 input.mouseClick(endTarget, endTarget.width / 2, endTarget.height / 2)

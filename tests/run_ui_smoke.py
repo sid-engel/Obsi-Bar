@@ -52,7 +52,8 @@ if sys.argv[1] == 'activate':
     p.with_name(''' + repr(name(fallback_day)) + ''').rename(p)
 elif sys.argv[1] == 'append':
     additions = ''.join(f'- [ ] External update {i}\\n' for i in range(25))
-    p.write_text(p.read_text().replace('## Carried Over', additions + '## Carried Over'))
+    personal = ''.join(f'- [ ] Personal update {i}\\n' for i in range(25))
+    p.write_text(p.read_text().replace('## Carried Over', additions + '## Carried Over') + personal)
 elif sys.argv[1] == 'unrelated':
     (p.parent / 'unrelated.md').write_text('Unrelated note')
 else:
@@ -91,6 +92,7 @@ else:
     expected = original.decode().replace('- [ ] Receive approval', '- [x] Receive approval').replace(
         '- [ ] Pick up groceries', '- [x] Pick up groceries').replace(
         '## Carried Over', ''.join(f'- [ ] External update {i}\n' for i in range(25)) + '## Carried Over')
+    expected += ''.join(f'- [ ] Personal update {i}\n' for i in range(25))
     if previous.read_text() != expected:
         raise SystemExit('Unexpected file changes after UI tests')
     print('PASS: only the expected checkbox edits and external update remain.')

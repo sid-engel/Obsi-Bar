@@ -16,6 +16,8 @@ BarWidget {
     readonly property bool opened: popupOpen
     property bool latestNote: false
     property bool personalTab: false
+    property real workScrollOffset: 0
+    property real personalScrollOffset: 0
     property var note: ({tasks: [], exists: false})
     property string errorMessage: ""
     property bool editingAvailable: true
@@ -40,13 +42,23 @@ BarWidget {
     function open() {
         editingAvailable = true
         errorMessage = ""
+        workScrollOffset = 0
+        personalScrollOffset = 0
         personalTab = false
         popupOpen = true
+        taskList.restoreOffset = 0
+        Qt.callLater(restoreScroll)
         refresh()
     }
-    onPersonalTabChanged: {
-        taskList.restoreY = -1
-        Qt.callLater(() => taskList.positionViewAtBeginning())
+    function selectTab(personal) {
+        if (personalTab === personal) return
+        taskList.cancelFlick()
+        var offset = taskList.restoreOffset >= 0 ? taskList.restoreOffset : scrollOffset()
+        if (personalTab) personalScrollOffset = offset
+        else workScrollOffset = offset
+        taskList.restoreOffset = personal ? personalScrollOffset : workScrollOffset
+        personalTab = personal
+        Qt.callLater(restoreScroll)
     }
     function execute(action, args) {
         if (worker.running || demo) return
@@ -78,10 +90,14 @@ BarWidget {
                   "--filename", filenameField.text, "--sections", sectionsField.text)
         execute("configure", args)
     }
+    function scrollOffset() {
+        return Math.max(0, taskList.contentY - taskList.originY)
+    }
     function restoreScroll() {
-        if (taskList.restoreY < 0) return
-        taskList.contentY = Math.max(0, Math.min(taskList.restoreY, Math.max(0, taskList.contentHeight - taskList.height)))
-        taskList.restoreY = -1
+        if (taskList.restoreOffset < 0) return
+        var maxOffset = Math.max(0, taskList.contentHeight - taskList.height)
+        taskList.contentY = taskList.originY + Math.min(taskList.restoreOffset, maxOffset)
+        taskList.restoreOffset = -1
     }
     onConfigPathChanged: { loaded = false; if (popupOpen) close() }
 
@@ -101,7 +117,7 @@ BarWidget {
                         } else {
                             if (root.workerAction === "set") root.readAfterSet = true
                             if (JSON.stringify(root.note) !== JSON.stringify(result)) {
-                                taskList.restoreY = taskList.contentY
+                                if (taskList.restoreOffset < 0) taskList.restoreOffset = root.scrollOffset()
                                 root.note = result
                                 Qt.callLater(root.restoreScroll)
                             }
@@ -231,7 +247,7 @@ BarWidget {
                     focusable: true
                     Accessible.role: Accessible.PageTab
                     Accessible.selected: selected
-                    onClicked: root.personalTab = false
+                    onClicked: root.selectTab(false)
                 }
                 Button {
                     id: personalTabButton
@@ -240,7 +256,7 @@ BarWidget {
                     focusable: true
                     Accessible.role: Accessible.PageTab
                     Accessible.selected: selected
-                    onClicked: root.personalTab = true
+                    onClicked: root.selectTab(true)
                 }
             }
             Text {
@@ -262,7 +278,7 @@ BarWidget {
                 // can instantiate delegates and measure their content height.
                 height: visible ? Math.min(Math.max(Style.space(80), contentHeight), Math.max(0, popup.maximumHeight - popup.verticalContentInset - popup.controlsHeight)) : 0
                 visible: !root.setupMode && root.visibleTasks.length > 0
-                property real restoreY: -1
+                property real restoreOffset: -1
                 clip: true
                 model: root.visibleTasks
                 spacing: Style.space(3)
