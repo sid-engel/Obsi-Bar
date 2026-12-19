@@ -36,13 +36,16 @@ def config(path):
     sections = obj.get("sections", ["Work", "Carried Over"])
     if not isinstance(sections, list) or not sections or not all(isinstance(s, str) for s in sections):
         raise ValueError("sections must be a nonempty list of heading names.")
-    return vault, folder, pattern, sections
+    hide_completed = obj.get("hideCompleted", False)
+    if not isinstance(hide_completed, bool):
+        raise ValueError("hideCompleted must be true or false.")
+    return vault, folder, pattern, sections, hide_completed
 
 
 def settings(path):
     defaults = {"vault": "", "dailyFolder": "Notes/Daily Notes",
                 "filename": "{month}.{day}.{year} - Daily Notes.md",
-                "sections": ["Work", "Carried Over"]}
+                "sections": ["Work", "Carried Over"], "hideCompleted": False}
     location = Path(path).expanduser()
     if location.exists():
         saved = json.loads(location.read_text())
@@ -52,7 +55,7 @@ def settings(path):
     return defaults
 
 
-def save_settings(path, vault, folder, pattern, sections):
+def save_settings(path, vault, folder, pattern, sections, hide_completed=None):
     if not vault or not folder or not pattern or not sections:
         raise ValueError("Fill in every setup field.")
     if len(vault) > 4096 or len(folder) > 1024 or len(pattern) > 256 or len(sections) > 1024:
@@ -68,6 +71,8 @@ def save_settings(path, vault, folder, pattern, sections):
             raise ValueError("Configuration must be a JSON object.")
     proposed = {**existing, "vault": vault.strip(), "dailyFolder": folder.strip(),
                 "filename": pattern.strip(), "sections": names}
+    if hide_completed is not None:
+        proposed["hideCompleted"] = hide_completed
     # Apply the same checks as normal reads before changing the saved config.
     with tempfile.TemporaryDirectory() as directory:
         probe = Path(directory) / "config.json"
@@ -94,7 +99,7 @@ def filename(pattern, day):
 
 def resolve_note(cfg, latest=False, today=None):
     today = today or dt.date.today()
-    vault, folder, pattern, sections = cfg
+    vault, folder, pattern, _, _ = cfg
     day = today
     path = folder / filename(pattern, day)
     if latest and not path.is_file():
@@ -203,6 +208,7 @@ def read_note(cfg, latest=False, today=None):
     result = {"date": day.isoformat(), "path": str(path), "exists": False,
               "historical": day < (today or dt.date.today()),
               "upcoming": day > (today or dt.date.today()), "tasks": [], "revision": "",
+              "hideCompleted": cfg[4],
               "uri": "obsidian://open?path=" + quote(str(path), safe="")}
     try:
         data = read_bounded_note(path)
@@ -289,6 +295,7 @@ def main():
     parser.add_argument("--daily-folder")
     parser.add_argument("--filename")
     parser.add_argument("--sections")
+    parser.add_argument("--hide-completed", choices=["true", "false"])
     args = parser.parse_args()
     try:
         if args.action == "settings":
@@ -296,7 +303,9 @@ def main():
         elif args.action == "configure":
             if any(value is None for value in (args.vault, args.daily_folder, args.filename, args.sections)):
                 raise ValueError("Missing setup fields.")
-            result = save_settings(args.config, args.vault, args.daily_folder, args.filename, args.sections)
+            hide_completed = None if args.hide_completed is None else args.hide_completed == "true"
+            result = save_settings(args.config, args.vault, args.daily_folder, args.filename,
+                                   args.sections, hide_completed)
         else:
             cfg = config(args.config)
             if args.action == "set":

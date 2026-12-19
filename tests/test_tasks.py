@@ -27,7 +27,7 @@ class TaskTests(unittest.TestCase):
         self.vault = Path(self.tmp.name)
         self.folder = self.vault / "Daily"
         self.folder.mkdir()
-        self.cfg = (self.vault, self.folder, "{month}.{day}.{year} - Daily Notes.md", ["Work", "Carried Over"])
+        self.cfg = (self.vault, self.folder, "{month}.{day}.{year} - Daily Notes.md", ["Work", "Carried Over"], False)
         self.path = self.folder / tasks.filename(self.cfg[2], DAY)
         self.path.write_bytes(SAMPLE)
         # Exercise the production CLI request and JS callback with a test-only
@@ -59,6 +59,20 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(saved["sections"], ["Work", "Carried Over"])
         self.assertEqual(json.loads(location.read_text())["extra"], "preserved")
         self.assertEqual(tasks.config(location), self.cfg)
+        self.assertFalse(tasks.settings(location)["hideCompleted"])
+
+    def test_hide_completed_preference_round_trips(self):
+        location = self.vault / "settings.json"
+        fields = (location, str(self.vault), "Daily", self.cfg[2], "Work, Carried Over")
+        tasks.save_settings(*fields, hide_completed=True)
+        tasks.save_settings(*fields)
+        self.assertTrue(tasks.settings(location)["hideCompleted"])
+        cfg = tasks.config(location)
+        note = tasks.read_note(cfg, today=DAY)
+        self.assertTrue(note["hideCompleted"])
+        self.assertTrue(any(row["checked"] for row in note["tasks"]))
+        tasks.save_settings(*fields, hide_completed=False)
+        self.assertFalse(tasks.settings(location)["hideCompleted"])
 
     def test_setup_starts_with_defaults_without_config(self):
         location = self.vault / "new-settings.json"

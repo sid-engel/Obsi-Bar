@@ -226,6 +226,9 @@ ShellRoot {
                 test.step = 8
             } else if (test.step === 8 && test.widget.setupMode && !test.widget.testBusy && test.widget.testSectionsField.text === "Work, Carried Over") {
                 test.widget.testSectionsField.text = "Work"
+                var toggle = test.widget.testHideCompletedToggle
+                if (toggle.checked) { console.error("TEST_FAIL completion filter should default to off"); Qt.quit(); return }
+                input.mouseClick(toggle, toggle.width / 2, toggle.height / 2)
                 input.mouseClick(test.widget.testSaveButton, test.widget.testSaveButton.width / 2, test.widget.testSaveButton.height / 2)
                 test.step = 9
             } else if (test.step === 9 && !test.widget.popupOpen && !test.widget.testBusy) {
@@ -234,6 +237,19 @@ ShellRoot {
                 test.step = 91
             } else if (test.step === 91 && test.widget.loaded && !test.widget.testBusy) {
                 console.log("TEST_PASS opening after setup reads new configuration")
+                input.mouseClick(test.widget.testLatestButton, test.widget.testLatestButton.width / 2, test.widget.testLatestButton.height / 2)
+                test.step = 92
+            } else if (test.step === 92 && test.widget.note.exists && !test.widget.testBusy) {
+                if (test.widget.tabTasks.length !== 30 || test.widget.visibleTasks.length !== 28 || test.widget.completed !== 2) {
+                    console.error("TEST_FAIL Work completion filter or totals"); Qt.quit(); return
+                }
+                input.mouseClick(test.widget.testPersonalTab, test.widget.testPersonalTab.width / 2, test.widget.testPersonalTab.height / 2)
+                test.step = 93
+            } else if (test.step === 93) {
+                if (test.widget.tabTasks.length !== 26 || test.widget.visibleTasks.length !== 25 || test.widget.completed !== 1) {
+                    console.error("TEST_FAIL Personal completion filter or totals"); Qt.quit(); return
+                }
+                console.log("TEST_PASS saved filter hides completed tasks on both tabs while preserving totals")
                 console.log("TEST_PASS complete")
                 Qt.quit()
             }

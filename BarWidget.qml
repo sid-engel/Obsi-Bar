@@ -33,10 +33,12 @@ BarWidget {
         folderField.text = setupValues.dailyFolder || ""
         filenameField.text = setupValues.filename || ""
         sectionsField.text = (setupValues.sections || []).join(", ")
+        hideCompletedToggle.checked = setupValues.hideCompleted === true
     }
     property string configPath: setting("configPath", "")
-    readonly property var visibleTasks: note.tasks.filter(task => (task.section === "Personal") === personalTab)
-    readonly property int completed: visibleTasks.filter(task => task.checked).length
+    readonly property var tabTasks: note.tasks.filter(task => (task.section === "Personal") === personalTab)
+    readonly property var visibleTasks: note.hideCompleted ? tabTasks.filter(task => !task.checked) : tabTasks
+    readonly property int completed: tabTasks.filter(task => task.checked).length
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("tasks.py").toString().replace(/^file:\/\//, ""))
 
     function close() { popupOpen = false; setupMode = false }
@@ -89,7 +91,8 @@ BarWidget {
         errorMessage = ""
         var args = configPath ? ["--config", configPath] : []
         args.push("--vault", vaultField.text, "--daily-folder", folderField.text,
-                  "--filename", filenameField.text, "--sections", sectionsField.text)
+                  "--filename", filenameField.text, "--sections", sectionsField.text,
+                  "--hide-completed", String(hideCompletedToggle.checked))
         execute("configure", args)
     }
     function scrollOffset() {
@@ -273,8 +276,11 @@ BarWidget {
                 visible: !root.setupMode && root.loaded && root.visibleTasks.length === 0
                 width: parent.width
                 textFormat: Text.PlainText
-                text: !root.note.exists ? strings.t("missing") :
-                      root.personalTab ? strings.t("emptyPersonal") : strings.t("empty")
+                text: {
+                    if (!root.note.exists) return strings.t("missing")
+                    if (root.tabTasks.length > 0) return strings.t("allDone")
+                    return root.personalTab ? strings.t("emptyPersonal") : strings.t("empty")
+                }
                 wrapMode: Text.Wrap
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
@@ -361,9 +367,9 @@ BarWidget {
                 }
             }
             Text {
-                visible: !root.setupMode && root.visibleTasks.length > 0
+                visible: !root.setupMode && root.tabTasks.length > 0
                 textFormat: Text.PlainText
-                text: strings.t("progress").arg(Commons.I18n.formatNumber(root.completed)).arg(Commons.I18n.formatNumber(root.visibleTasks.length))
+                text: strings.t("progress").arg(Commons.I18n.formatNumber(root.completed)).arg(Commons.I18n.formatNumber(root.tabTasks.length))
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
@@ -407,6 +413,19 @@ BarWidget {
                     Controls.TextField { id: filenameField; width: parent.width }
                     Text { textFormat: Text.PlainText; text: strings.t("sections"); color: Commons.Color.popups.text }
                     Controls.TextField { id: sectionsField; width: parent.width; placeholderText: strings.t("sectionsHint") }
+                    Toggle {
+                        id: hideCompletedToggle
+                        width: parent.width
+                        label: strings.t("hideCompleted")
+                        foreground: Commons.Color.popups.text
+                        enabled: !worker.running
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.name: label
+                        Accessible.checkable: true
+                        Accessible.checked: checked
+                        Accessible.onPressAction: checked = !checked
+                        onClicked: checked = !checked
+                    }
                     Row {
                         spacing: Style.space(6)
                         Button { id: saveButton; text: strings.t("save"); enabled: !worker.running; onClicked: root.saveSettings() }

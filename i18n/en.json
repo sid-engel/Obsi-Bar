@@ -7,6 +7,7 @@
   "missing": "No daily note for today.",
   "empty": "No tasks in the selected sections.",
   "emptyPersonal": "No personal tasks.",
+  "allDone": "All tasks are complete.",
   "latest": "Show latest note",
   "today": "Back to today",
   "open": "Open daily note",
@@ -20,6 +21,7 @@
   "filename": "Daily note filename pattern",
   "sections": "Work tab headings",
   "sectionsHint": "Work, Carried Over",
+  "hideCompleted": "Hide completed tasks",
   "save": "Save",
   "cancel": "Cancel",
   "datedNote": "Note for %1"

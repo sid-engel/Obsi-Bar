@@ -91,7 +91,7 @@ The plugin reads today's note using the computer's local date. It never creates 
 
 - Each tab shows its own completion count. Work uses your configured headings and Personal uses `## Personal`.
 - Children retain their indentation. Clicking a parent does not toggle children.
-- Completed items remain visible so you can uncheck them.
+- Completed items are visible by default. Enable **Hide completed tasks** in the popup settings to filter them out of both tabs while keeping them in each tab’s completion count.
 - The popup grows with its contents up to half the current monitor’s height, including headings and footer. Longer task lists scroll within that limit.
 - Wikilinks display their label, but the original syntax stays untouched in the file.
 - Opening the popup reads the selected note once. Checking or unchecking a task writes through Obsidian, then reads the selected note once. If that read returns the pre-edit revision, the popup keeps the edit Obsidian already confirmed. External file changes are shown the next time you open the popup. There is no file watcher or polling timer. Show latest note and Back to today read the selected note when clicked; saving settings closes the popup, and reopening reads with the new settings. Reopen after midnight to switch to the new day's note.
