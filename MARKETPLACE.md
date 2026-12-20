@@ -11,7 +11,7 @@ Audited on December 13, 2026 against the [submission requirements](https://githu
 - README documents installation, configuration, usage, dependencies, updates, and uninstall, including optional removal of saved configuration.
 - Configuration setup preserves an existing config. Installing the plugin does not rewrite vault notes or user configuration.
 - Runtime dependencies: Omarchy/Quickshell, Python 3.10+, Obsidian with its official CLI enabled for edits, and `xdg-open` from `xdg-utils`.
-- Root `preview.png`: 880 × 978 pixels, below the marketplace's 50 MB / 40 MP limits. Captured from the real widget using fictional tasks, with no user desktop or vault data.
+- Root `preview.png`: 880 × 918 pixels, below the marketplace's 50 MB / 40 MP limits. Captured from the real widget using fictional tasks, with no user desktop or vault data.
 - No symlinks or credentials in the tracked plugin source.
 - Runtime stays inside the Omarchy shell. The separate Quickshell process used by development smoke tests is not part of the installed plugin runtime.
 
