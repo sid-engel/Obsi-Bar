@@ -18,6 +18,7 @@ BarWidget {
     property bool personalTab: false
     property real workScrollOffset: 0
     property real personalScrollOffset: 0
+    property string searchQuery: ""
     property var note: ({tasks: [], exists: false})
     property string errorMessage: ""
     property bool editingAvailable: true
@@ -39,13 +40,16 @@ BarWidget {
     property string configPath: setting("configPath", "")
     readonly property var personalSections: note.personalSections || ["Personal"]
     readonly property var tabTasks: note.tasks.filter(task => personalSections.includes(task.section) === personalTab)
-    readonly property var visibleTasks: note.hideCompleted ? tabTasks.filter(task => !task.checked) : tabTasks
+    readonly property var visibleTasks: searchQuery
+        ? matchingTasks(tabTasks, searchQuery, note.hideCompleted)
+        : (note.hideCompleted ? tabTasks.filter(task => !task.checked) : tabTasks)
     readonly property int completed: tabTasks.filter(task => task.checked).length
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("tasks.py").toString().replace(/^file:\/\//, ""))
 
     function close() {
-        if (popupOpen && !setupMode) rememberScroll()
+        if (popupOpen && !setupMode && !searchQuery) rememberScroll()
         popupOpen = false
+        searchField.clear()
         setupMode = false
     }
     function open() {
@@ -58,14 +62,46 @@ BarWidget {
     }
     function selectTab(personal) {
         if (personalTab === personal) return
-        rememberScroll()
-        taskList.restoreOffset = personal ? personalScrollOffset : workScrollOffset
+        if (!searchQuery) rememberScroll()
+        taskList.restoreOffset = searchQuery ? 0 : (personal ? personalScrollOffset : workScrollOffset)
         personalTab = personal
+        Qt.callLater(restoreScroll)
+    }
+    function matchingTasks(tasks, query, hideCompleted) {
+        const results = []
+        let section = null
+        let childDepth = 0
+        // A reverse scan adds each matching task and the ancestors it needs.
+        for (let index = tasks.length - 1; index >= 0; index--) {
+            const task = tasks[index]
+            if (section !== task.section) {
+                section = task.section
+                childDepth = 0
+            }
+            const matches = (!hideCompleted || !task.checked) && task.text.toLowerCase().includes(query)
+            if (matches || task.depth < childDepth) {
+                results.push(task)
+                childDepth = task.depth
+            }
+        }
+        return results.reverse()
+    }
+    function updateSearch(text) {
+        const query = text.trim().toLowerCase()
+        if (searchQuery === query) return
+        if (popupOpen && !searchQuery) rememberScroll()
+        else taskList.cancelFlick()
+        taskList.restoreOffset = query ? 0 : (personalTab ? personalScrollOffset : workScrollOffset)
+        searchQuery = query
         Qt.callLater(restoreScroll)
     }
     function rememberScroll() {
         taskList.cancelFlick()
-        var offset = taskList.restoreOffset >= 0 ? taskList.restoreOffset : scrollOffset()
+        let offset = taskList.restoreOffset
+        if (offset < 0) {
+            offset = scrollOffset()
+            if (offset > 0 && taskList.atYEnd) offset = Number.POSITIVE_INFINITY
+        }
         if (personalTab) personalScrollOffset = offset
         else workScrollOffset = offset
     }
@@ -89,7 +125,8 @@ BarWidget {
     function refresh(previousSnapshot) { run("list", null, previousSnapshot) }
     function toggleTask(task) { if (!editingAvailable) return; errorMessage = ""; run("set", task) }
     function openSettings() {
-        rememberScroll()
+        if (!searchQuery) rememberScroll()
+        searchField.clear()
         setupMode = true
         errorMessage = ""
         execute("settings", configPath ? ["--config", configPath] : [])
@@ -108,10 +145,16 @@ BarWidget {
     }
     function restoreScroll() {
         if (!popupOpen || setupMode || taskList.restoreOffset < 0) return
-        var maxOffset = Math.max(0, taskList.contentHeight - taskList.height)
-        taskList.contentY = taskList.originY + Math.min(taskList.restoreOffset, maxOffset)
+        taskList.forceLayout()
+        if (taskList.restoreOffset === Number.POSITIVE_INFINITY) {
+            taskList.positionViewAtEnd()
+        } else {
+            const maxOffset = Math.max(0, taskList.contentHeight - taskList.height)
+            taskList.contentY = taskList.originY + Math.min(taskList.restoreOffset, maxOffset)
+        }
         taskList.restoreOffset = -1
     }
+    onSetupModeChanged: if (!setupMode && popupOpen) Qt.callLater(restoreScroll)
     onConfigPathChanged: { loaded = false; if (popupOpen) close() }
 
     Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -181,12 +224,13 @@ BarWidget {
             sourceSize.height: height * 2
         }
     }
-    PopupCard {
+    KeyboardPanel {
         id: popup
         anchorItem: root
         bar: root.bar
         owner: root
         open: root.popupOpen
+        focusTarget: column
         contentWidth: popup.fittedContentWidth(Style.space(440))
         // Cap the entire popup, including headings, footer, and padding.
         readonly property real maximumHeight: Math.min(
@@ -207,6 +251,7 @@ BarWidget {
 
         Column {
             id: column
+            Keys.onEscapePressed: root.close()
             width: parent.width
             spacing: Style.space(8)
             Item {
@@ -300,12 +345,43 @@ BarWidget {
                     onClicked: root.selectTab(true)
                 }
             }
+            Row {
+                width: parent.width
+                visible: !root.setupMode && root.loaded && root.note.exists
+                spacing: Style.space(6)
+                Controls.TextField {
+                    id: searchField
+                    width: parent.width - (clearSearchButton.visible ? clearSearchButton.width + parent.spacing : 0)
+                    placeholderText: strings.t("search")
+                    Accessible.name: placeholderText
+                    selectByMouse: true
+                    onTextChanged: root.updateSearch(text)
+                    Keys.onEscapePressed: function(event) {
+                        event.accepted = text.length > 0
+                        if (event.accepted) clear()
+                    }
+                    Shortcut {
+                        sequence: "/"
+                        enabled: root.popupOpen && searchField.visible && !searchField.activeFocus
+                        onActivated: searchField.forceActiveFocus()
+                    }
+                }
+                Button {
+                    id: clearSearchButton
+                    visible: searchField.text.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: strings.t("clearSearch")
+                    focusable: true
+                    onClicked: searchField.clear()
+                }
+            }
             Text {
                 visible: !root.setupMode && root.loaded && root.visibleTasks.length === 0
                 width: parent.width
                 textFormat: Text.PlainText
                 text: {
                     if (!root.note.exists) return strings.t("missing")
+                    if (root.searchQuery) return strings.t("noSearchResults")
                     if (root.tabTasks.length > 0) return strings.t("allDone")
                     return root.personalTab ? strings.t("emptyPersonal") : strings.t("empty")
                 }

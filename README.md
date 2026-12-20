@@ -90,6 +90,7 @@ The plugin reads today's note using the computer's local date. It never creates 
 ## Behavior and editing safety
 
 - Each tab shows its own completion count for its configured headings.
+- Use **Search this tab** to filter the displayed tasks by text. Matches keep their parent tasks for context. Press **Esc** in the search box or click **Clear** to restore the full list at your previous scroll position.
 - Children retain their indentation. Clicking a parent does not toggle children.
 - Completed items are visible by default. Enable **Hide completed tasks** in the popup settings to filter them out of both tabs while keeping them in each tab’s completion count.
 - The popup grows with its contents up to half the current monitor’s height, including headings and footer. Longer task lists scroll within that limit.

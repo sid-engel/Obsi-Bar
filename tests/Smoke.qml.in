@@ -13,7 +13,6 @@ ShellRoot {
     property int idleReads: 0
     property bool idleChecked: false
     property int readsBeforeToggle: 0
-    property real workOffset: 0
     property real personalOffset: 0
     QtObject {
         id: fakeBar
@@ -54,10 +53,8 @@ ShellRoot {
             } else if (test.step === 10 && test.widget.loaded && !test.widget.note.exists) {
                 input.mouseClick(test.widget.testLatestButton, test.widget.testLatestButton.width / 2, test.widget.testLatestButton.height / 2)
                 test.step = 11
-            } else if (test.step === 11 && test.widget.visibleTasks.length === 8) {
-                if (test.widget.testTaskView.height < 80 || test.widget.testTaskView.contentHeight <= 0) {
-                    console.error("TEST_FAIL list did not expand from empty model"); Qt.quit(); return
-                }
+            } else if (test.step === 11 && test.widget.visibleTasks.length === 8 &&
+                       test.widget.testTaskView.height >= 80 && test.widget.testTaskView.contentHeight > 0) {
                 console.log("TEST_PASS missing-first latest note expands and measures tasks")
                 edit.command = ["python3", __EDITOR_PATH__, "activate"]
                 edit.running = true
@@ -161,12 +158,11 @@ ShellRoot {
                 console.log("TEST_PASS long task list scrolls")
                 var card = test.widget.testPopup
                 var cap = Math.min(Math.floor(card.screenH / 2), card.availableCardHeight)
-                if (Math.abs(card.height - cap) > 1) {
-                    console.error("TEST_FAIL popup height " + card.height + " expected " + cap)
+                if (Math.abs(card.drawnHeight - cap) > 1) {
+                    console.error("TEST_FAIL popup height " + card.drawnHeight + " expected " + cap)
                     Qt.quit(); return
                 }
                 console.log("TEST_PASS popup grows to half-screen cap")
-                test.workOffset = test.widget.scrollOffset()
                 test.idleReads = test.widget.testListRuns
                 input.mouseClick(test.widget.testPersonalTab, test.widget.testPersonalTab.width / 2, test.widget.testPersonalTab.height / 2)
                 test.step = 44
@@ -182,7 +178,7 @@ ShellRoot {
                 input.mouseClick(test.widget.testWorkTab, test.widget.testWorkTab.width / 2, test.widget.testWorkTab.height / 2)
                 test.step = 45
             } else if (test.step === 45) {
-                if (test.widget.personalTab || Math.abs(test.widget.scrollOffset() - test.workOffset) > 1) {
+                if (test.widget.personalTab || !test.widget.testTaskView.atYEnd) {
                     console.error("TEST_FAIL Work scroll position was lost"); Qt.quit(); return
                 }
                 input.mouseClick(test.widget.testPersonalTab, test.widget.testPersonalTab.width / 2, test.widget.testPersonalTab.height / 2)
@@ -223,9 +219,48 @@ ShellRoot {
                 }
                 console.log("TEST_PASS manual refresh reads once and keeps the tab and scroll position")
                 input.mouseClick(test.widget.testWorkTab, test.widget.testWorkTab.width / 2, test.widget.testWorkTab.height / 2)
+                test.step = 52
+            } else if (test.step === 52) {
+                test.idleReads = test.widget.testListRuns
+                input.keyClick(Qt.Key_Slash)
+                test.step = 56
+            } else if (test.step === 56) {
+                if (!test.widget.testSearchField.activeFocus) {
+                    console.error("TEST_FAIL slash did not focus search"); Qt.quit(); return
+                }
+                for (const key of "GUEST") input.keyClick(key)
+                test.step = 53
+            } else if (test.step === 53) {
+                var results = test.widget.visibleTasks
+                if (results.length !== 2 || !results[0].text.includes("Example Client") ||
+                    results[1].text !== "Verify guest network" || results[1].depth !== 1) {
+                    console.error("TEST_FAIL search did not show the match and its parent"); Qt.quit(); return
+                }
+                input.keyClick(Qt.Key_Escape)
+                test.step = 57
+            } else if (test.step === 57) {
+                if (!test.widget.popupOpen || test.widget.testSearchField.text !== "" ||
+                    !test.widget.testTaskView.atYEnd) {
+                    console.error("TEST_FAIL Escape did not clear search and restore the view"); Qt.quit(); return
+                }
+                test.widget.testSearchField.text = "Updated personal task"
+                test.step = 54
+            } else if (test.step === 54) {
+                if (test.widget.visibleTasks.length !== 0) {
+                    console.error("TEST_FAIL search included a task from another tab"); Qt.quit(); return
+                }
+                var clearSearch = test.widget.testClearSearchButton
+                input.mouseClick(clearSearch, clearSearch.width / 2, clearSearch.height / 2)
+                test.step = 55
+            } else if (test.step === 55) {
+                if (test.widget.visibleTasks.length !== 33 || test.widget.testListRuns !== test.idleReads ||
+                    !test.widget.testTaskView.atYEnd) {
+                    console.error("TEST_FAIL clearing search did not restore the full list and its scroll position"); Qt.quit(); return
+                }
+                console.log("TEST_PASS search preserves matching ancestors and restores the unfiltered scroll position")
                 test.step = 47
             } else if (test.step === 47) {
-                if (test.widget.personalTab || Math.abs(test.widget.scrollOffset() - test.workOffset) > 1) {
+                if (test.widget.personalTab || !test.widget.testTaskView.atYEnd) {
                     console.error("TEST_FAIL reopening lost the other tab's scroll position"); Qt.quit(); return
                 }
                 var endTarget = input.findChild(test.widget.testTaskView.itemAtIndex(32), "taskToggle-32")
