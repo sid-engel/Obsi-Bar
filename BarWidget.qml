@@ -136,6 +136,7 @@ BarWidget {
                                 // The editor confirmed the edit, but autosave has not reached disk.
                                 return
                             }
+                            if (root.workerAction === "list") root.staleDiskSnapshot = null
                             if (JSON.stringify(root.note) !== JSON.stringify(result)) {
                                 if (taskList.restoreOffset < 0) taskList.restoreOffset = root.scrollOffset()
                                 root.note = result
@@ -221,6 +222,25 @@ BarWidget {
                     font.family: Style.font.family
                     font.pixelSize: Style.font.subtitle
                     font.bold: true
+                }
+                PanelActionButton {
+                    id: refreshButton
+                    anchors.right: setupButton.left
+                    anchors.rightMargin: Style.space(4)
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconText: "󰑐"
+                    tooltipText: strings.t("refresh")
+                    foreground: Commons.Color.popups.text
+                    fontFamily: Style.font.family
+                    fontSize: Style.font.subtitle
+                    size: Style.space(26)
+                    focusable: true
+                    visible: !root.setupMode
+                    enabled: !worker.running
+                    onClicked: {
+                        root.errorMessage = ""
+                        root.refresh(root.staleDiskSnapshot)
+                    }
                 }
                 PanelActionButton {
                     id: setupButton

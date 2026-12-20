@@ -205,6 +205,23 @@ ShellRoot {
                     console.error("TEST_FAIL reopening lost the selected tab or its scroll position"); Qt.quit(); return
                 }
                 console.log("TEST_PASS reopening restores the selected tab and its scroll position")
+                edit.command = ["python3", __EDITOR_PATH__, "edit-personal"]
+                edit.running = true
+                test.step = 50
+            } else if (test.step === 50 && !edit.running) {
+                if (test.widget.visibleTasks[1].text !== "Personal update 0") {
+                    console.error("TEST_FAIL external edit was read before manual refresh"); Qt.quit(); return
+                }
+                test.idleReads = test.widget.testListRuns
+                var refresh = test.widget.testRefreshButton
+                input.mouseClick(refresh, refresh.width / 2, refresh.height / 2)
+                test.step = 51
+            } else if (test.step === 51 && !test.widget.testBusy) {
+                if (test.widget.testListRuns !== test.idleReads + 1 || test.widget.visibleTasks[1].text !== "Updated personal task" ||
+                    !test.widget.personalTab || Math.abs(test.widget.scrollOffset() - test.personalOffset) > 1) {
+                    console.error("TEST_FAIL manual refresh did not load the edit or preserve the view"); Qt.quit(); return
+                }
+                console.log("TEST_PASS manual refresh reads once and keeps the tab and scroll position")
                 input.mouseClick(test.widget.testWorkTab, test.widget.testWorkTab.width / 2, test.widget.testWorkTab.height / 2)
                 test.step = 47
             } else if (test.step === 47) {

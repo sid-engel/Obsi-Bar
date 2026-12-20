@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='obsi-bar-ui-') as tmp:
     shutil.copytree(repo / 'i18n', plugin / 'i18n')
     # Expose the view only in this disposable test copy, for QtTest mouse events.
     qml = (repo / 'BarWidget.qml').read_text().replace(
-        '    id: root\n', '    id: root\n    property int testListRuns: 0\n    readonly property alias testPersonalTab: personalTabButton\n    readonly property alias testWorkTab: workTabButton\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testPersonalSectionsField: personalSectionsField\n    readonly property alias testHideCompletedToggle: hideCompletedToggle\n    readonly property alias testSaveButton: saveButton\n', 1)
+        '    id: root\n', '    id: root\n    property int testListRuns: 0\n    readonly property alias testPersonalTab: personalTabButton\n    readonly property alias testWorkTab: workTabButton\n    readonly property alias testTaskView: taskList\n    readonly property alias testBusy: worker.running\n    readonly property alias testPopup: popup\n    readonly property alias testLatestButton: latestButton\n    readonly property alias testSetupButton: setupButton\n    readonly property alias testRefreshButton: refreshButton\n    readonly property alias testSectionsField: sectionsField\n    readonly property alias testPersonalSectionsField: personalSectionsField\n    readonly property alias testHideCompletedToggle: hideCompletedToggle\n    readonly property alias testSaveButton: saveButton\n', 1)
     qml = qml.replace('    function refresh(previousSnapshot) { run("list", null, previousSnapshot) }',
                       '    function refresh(previousSnapshot) { testListRuns++; run("list", null, previousSnapshot) }')
     # Keep the test popup open if the user clicks elsewhere during the check.
@@ -64,6 +64,8 @@ elif sys.argv[1] == 'flush-editor':
     assert '- [ ] [[Example Client]]' in previous and '- [x] [[Example Client]]' in updated
     p.write_text(updated)
     pending.unlink()
+elif sys.argv[1] == 'edit-personal':
+    p.write_text(p.read_text().replace('Personal update 0', 'Updated personal task', 1))
 elif sys.argv[1] == 'unrelated':
     (p.parent / 'unrelated.md').write_text('Unrelated note')
 else:
@@ -104,6 +106,7 @@ else:
         '- [ ] Pick up groceries', '- [x] Pick up groceries').replace(
         '## Carried Over', ''.join(f'- [ ] External update {i}\n' for i in range(25)) + '## Carried Over')
     expected += ''.join(f'- [ ] Personal update {i}\n' for i in range(25))
+    expected = expected.replace('Personal update 0', 'Updated personal task', 1)
     if previous.read_text() != expected:
         raise SystemExit('Unexpected file changes after UI tests')
     print('PASS: only the expected checkbox edits and external update remain.')
