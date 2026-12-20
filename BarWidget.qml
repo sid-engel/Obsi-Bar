@@ -43,27 +43,31 @@ BarWidget {
     readonly property int completed: tabTasks.filter(task => task.checked).length
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("tasks.py").toString().replace(/^file:\/\//, ""))
 
-    function close() { popupOpen = false; setupMode = false }
+    function close() {
+        if (popupOpen && !setupMode) rememberScroll()
+        popupOpen = false
+        setupMode = false
+    }
     function open() {
         editingAvailable = true
         errorMessage = ""
-        workScrollOffset = 0
-        personalScrollOffset = 0
-        personalTab = false
+        taskList.restoreOffset = personalTab ? personalScrollOffset : workScrollOffset
         popupOpen = true
-        taskList.restoreOffset = 0
         Qt.callLater(restoreScroll)
         refresh()
     }
     function selectTab(personal) {
         if (personalTab === personal) return
+        rememberScroll()
+        taskList.restoreOffset = personal ? personalScrollOffset : workScrollOffset
+        personalTab = personal
+        Qt.callLater(restoreScroll)
+    }
+    function rememberScroll() {
         taskList.cancelFlick()
         var offset = taskList.restoreOffset >= 0 ? taskList.restoreOffset : scrollOffset()
         if (personalTab) personalScrollOffset = offset
         else workScrollOffset = offset
-        taskList.restoreOffset = personal ? personalScrollOffset : workScrollOffset
-        personalTab = personal
-        Qt.callLater(restoreScroll)
     }
     function execute(action, args) {
         if (worker.running || demo) return
@@ -85,6 +89,7 @@ BarWidget {
     function refresh(previousSnapshot) { run("list", null, previousSnapshot) }
     function toggleTask(task) { if (!editingAvailable) return; errorMessage = ""; run("set", task) }
     function openSettings() {
+        rememberScroll()
         setupMode = true
         errorMessage = ""
         execute("settings", configPath ? ["--config", configPath] : [])
@@ -102,7 +107,7 @@ BarWidget {
         return Math.max(0, taskList.contentY - taskList.originY)
     }
     function restoreScroll() {
-        if (taskList.restoreOffset < 0) return
+        if (!popupOpen || setupMode || taskList.restoreOffset < 0) return
         var maxOffset = Math.max(0, taskList.contentHeight - taskList.height)
         taskList.contentY = taskList.originY + Math.min(taskList.restoreOffset, maxOffset)
         taskList.restoreOffset = -1

@@ -192,9 +192,25 @@ ShellRoot {
                     console.error("TEST_FAIL Personal scroll position was lost or switching caused a read"); Qt.quit(); return
                 }
                 console.log("TEST_PASS each tab keeps its scroll position without rereading the note")
+                var taskView = test.widget.testTaskView
+                taskView.contentY = taskView.originY + test.personalOffset / 2
+                test.personalOffset = test.widget.scrollOffset()
+                test.widget.testPopup.close()
+                test.step = 48
+            } else if (test.step === 48 && !test.widget.testPopup.visible) {
+                test.widget.open()
+                test.step = 49
+            } else if (test.step === 49 && !test.widget.testBusy) {
+                if (!test.widget.personalTab || Math.abs(test.widget.scrollOffset() - test.personalOffset) > 1) {
+                    console.error("TEST_FAIL reopening lost the selected tab or its scroll position"); Qt.quit(); return
+                }
+                console.log("TEST_PASS reopening restores the selected tab and its scroll position")
                 input.mouseClick(test.widget.testWorkTab, test.widget.testWorkTab.width / 2, test.widget.testWorkTab.height / 2)
                 test.step = 47
             } else if (test.step === 47) {
+                if (test.widget.personalTab || Math.abs(test.widget.scrollOffset() - test.workOffset) > 1) {
+                    console.error("TEST_FAIL reopening lost the other tab's scroll position"); Qt.quit(); return
+                }
                 var endTarget = input.findChild(test.widget.testTaskView.itemAtIndex(32), "taskToggle-32")
                 if (!endTarget) { console.error("TEST_FAIL end task not visible"); Qt.quit(); return }
                 input.mouseClick(endTarget, endTarget.width / 2, endTarget.height / 2)
